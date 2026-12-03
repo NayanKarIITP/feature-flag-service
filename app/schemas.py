@@ -199,6 +199,25 @@ class SdkConfigOut(BaseModel):
     flags: list[SdkFlagOut]
 
 
+class EvaluateRequest(BaseModel):
+    key: str = Field(min_length=1, max_length=256)
+    attributes: dict[str, Any] = Field(default_factory=dict)
+    flag_keys: list[str] | None = None
+
+
+class EvaluatedFlagOut(BaseModel):
+    variation: str
+    value: Any
+    reason: str
+
+
+class EvaluateResponse(BaseModel):
+    project_key: str
+    environment_key: str
+    version: int
+    flags: dict[str, EvaluatedFlagOut]
+
+
 def validate_flag_env_against_variations(
     config: FlagEnvironmentConfigUpdate,
     variation_keys: set[str],

@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from app.auth import ensure_bootstrap_admin_key
 from app.config import settings
 from app.db import create_pool, run_migrations
+from app.routes.evaluate import router as evaluate_router
 from app.routes.flags import admin_router as flags_admin_router
 from app.routes.flags import sdk_router as flags_sdk_router
 from app.routes.health import router as health_router
@@ -34,3 +35,4 @@ app.include_router(projects_router)
 app.include_router(keys_router)
 app.include_router(flags_admin_router)
 app.include_router(flags_sdk_router)
+app.include_router(evaluate_router)

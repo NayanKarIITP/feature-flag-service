@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from app.auth import AuthContext, require_admin, require_sdk
 from app.db import get_pool
 from app.routes.deps import get_environment_or_404, get_project_or_404
+from app.store import load_environment_config_from_db
 from app.schemas import (
     FlagCreate,
     FlagEnvironmentConfigOut,
@@ -235,36 +236,18 @@ async def get_sdk_config(
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> SdkConfigOut:
     assert auth.environment_id is not None
-    assert auth.project_key is not None
-    assert auth.environment_key is not None
 
     async with pool.acquire() as conn:
-        version = await conn.fetchval(
-            "SELECT version FROM environments WHERE id = $1",
-            auth.environment_id,
-        )
-        rows = await conn.fetch(
-            """
-            SELECT
-                f.key,
-                f.flag_type,
-                f.variations,
-                fe.enabled,
-                fe.off_variation,
-                fe.targets,
-                fe.rules,
-                fe.default_rule
-            FROM flag_environments fe
-            JOIN flags f ON f.id = fe.flag_id
-            WHERE fe.environment_id = $1
-            ORDER BY f.created_at
-            """,
-            auth.environment_id,
+        config = await load_environment_config_from_db(conn, auth.environment_id)
+    if config is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Environment not found",
         )
 
     return SdkConfigOut(
-        project_key=auth.project_key,
-        environment_key=auth.environment_key,
-        version=version,
-        flags=[SdkFlagOut(**dict(r)) for r in rows],
+        project_key=config["project_key"],
+        environment_key=config["environment_key"],
+        version=config["version"],
+        flags=[SdkFlagOut(**f) for f in config["flags"]],
     )
