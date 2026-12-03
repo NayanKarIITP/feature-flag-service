@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, 
 from app.audit import record_audit_log
 from app.auth import AuthContext, require_admin, require_sdk
 from app.db import get_pool
+from app.pubsub import PubSubManager, get_pubsub
 from app.routes.deps import get_environment_or_404, get_project_or_404
 from app.schemas import (
     FlagCreate,
@@ -73,6 +74,7 @@ async def create_flag(
     auth: AuthContext = Depends(require_admin),
     pool: asyncpg.Pool = Depends(get_pool),
     store: ConfigStore = Depends(get_store),
+    pubsub: PubSubManager = Depends(get_pubsub),
 ) -> FlagOut:
     variations_json = [v.model_dump() for v in payload.variations]
     default_rule_json = {"variation": payload.default_variation}
@@ -146,7 +148,8 @@ async def create_flag(
             result = await _fetch_flag_out(conn, flag_row)
 
     for env_id in affected_env_ids:
-        await store.refresh_environment(env_id)
+        config = await store.refresh_environment(env_id)
+        await pubsub.notify_change(env_id, config)
     return result
 
 
@@ -208,6 +211,7 @@ async def update_flag_environment(
     auth: AuthContext = Depends(require_admin),
     pool: asyncpg.Pool = Depends(get_pool),
     store: ConfigStore = Depends(get_store),
+    pubsub: PubSubManager = Depends(get_pubsub),
 ) -> FlagEnvironmentConfigOut:
     async with pool.acquire() as conn:
         project = await get_project_or_404(conn, project_key, auth)
@@ -292,7 +296,8 @@ async def update_flag_environment(
                 after_state=_snapshot_flag_env(row),
             )
 
-    await store.refresh_environment(env["id"])
+    config = await store.refresh_environment(env["id"])
+    await pubsub.notify_change(env["id"], config)
     return FlagEnvironmentConfigOut(environment_key=env_key, **dict(row))
 
 
@@ -303,6 +308,7 @@ async def delete_flag(
     auth: AuthContext = Depends(require_admin),
     pool: asyncpg.Pool = Depends(get_pool),
     store: ConfigStore = Depends(get_store),
+    pubsub: PubSubManager = Depends(get_pubsub),
 ) -> Response:
     affected_env_ids = []
     async with pool.acquire() as conn:
@@ -352,7 +358,8 @@ async def delete_flag(
             )
 
     for env_id in affected_env_ids:
-        await store.refresh_environment(env_id)
+        config = await store.refresh_environment(env_id)
+        await pubsub.notify_change(env_id, config)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

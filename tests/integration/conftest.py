@@ -9,6 +9,7 @@ from redis.asyncio import Redis
 from app.auth import ensure_bootstrap_admin_key
 from app.db import create_pool, run_migrations
 from app.main import app
+from app.pubsub import PubSubManager, StreamHub
 from app.store import ConfigStore
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
@@ -52,9 +53,14 @@ async def redis_client():
 
 @pytest.fixture
 async def client(db_pool: asyncpg.Pool, redis_client):
+    store = ConfigStore(pool=db_pool, redis=redis_client)
+    hub = StreamHub()
+    pubsub = PubSubManager(redis=redis_client, store=store, hub=hub)
     app.state.pool = db_pool
     app.state.redis = redis_client
-    app.state.store = ConfigStore(pool=db_pool, redis=redis_client)
+    app.state.store = store
+    app.state.hub = hub
+    app.state.pubsub = pubsub
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
