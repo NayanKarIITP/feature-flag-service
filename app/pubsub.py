@@ -75,6 +75,9 @@ class PubSubManager:
         if self.redis is None or self._task is not None:
             return
         self._stop_event.clear()
+        # Don't trust the Redis config cache until the first subscribe has
+        # invalidated it (see _listen_loop).
+        self.store.mark_redis_disconnected()
         self._task = asyncio.create_task(self._listen_loop(), name="redis-pubsub-listener")
 
     async def stop(self) -> None:
@@ -151,6 +154,12 @@ class PubSubManager:
             pubsub = self.redis.pubsub()
             try:
                 await pubsub.psubscribe(f"{CHANNEL_PREFIX}*")
+                # Subscribe first so no update is missed, then discard any Redis
+                # entries that may have gone stale while we were disconnected.
+                dropped = await self.store.invalidate_redis_cache()
+                if dropped:
+                    logger.info("Invalidated %d cached env configs after (re)subscribe", dropped)
+                self.store.mark_redis_healthy()
                 self.store.enable_memory_cache()
                 await self.catch_up_active_environments()
                 backoff = 0.5
@@ -170,6 +179,7 @@ class PubSubManager:
             except (RedisError, OSError) as exc:
                 logger.warning("Redis Pub/Sub disconnected (%s); reconnecting in %.1fs", exc, backoff)
                 self.store.disable_and_clear_memory_cache()
+                self.store.mark_redis_disconnected()
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 5.0)
             finally:

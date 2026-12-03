@@ -24,7 +24,12 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     pool = await create_pool(settings.database_url)
-    redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    redis = Redis.from_url(
+        settings.redis_url,
+        decode_responses=True,
+        socket_connect_timeout=settings.redis_socket_timeout_seconds,
+        socket_timeout=settings.redis_socket_timeout_seconds,
+    )
     store = ConfigStore(
         pool=pool,
         redis=redis,
