@@ -139,8 +139,9 @@ docker compose up -d postgres redis
 pytest -v                                            # unit + integration
 ```
 
-Integration tests **truncate the database and flush Redis**, so reseed afterwards if the full stack is
-running. Set `TEST_DATABASE_URL` / `TEST_REDIS_URL` if your services aren't on the default ports.
+Integration tests **truncate the database and flush Redis**, including the dev admin key. If the full
+stack is running, restart the APIs (`docker compose restart api-1 api-2 api-3`) to re-register the key,
+then reseed. Set `TEST_DATABASE_URL` / `TEST_REDIS_URL` if your services aren't on the default ports.
 
 [CI](.github/workflows/ci.yml) runs the full suite against Postgres and Redis service containers. It
 then boots the whole 3-instance stack, checks load balancing and propagation time, stops an
