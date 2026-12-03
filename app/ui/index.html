@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature Flags Admin</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#5a6272,#a3abbb);--rule:light-dark(#e3e6ec,#262b35);--panel:light-dark(#f5f6f9,#171b23);--red:light-dark(#c1121f,#ff5c66);--blue:light-dark(#0b4f8a,#6fb3f0);--on:light-dark(#0b7a43,#3fcf8e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:15px;width:100%}
+textarea{font-family:ui-monospace,Consolas,monospace;font-size:13px;min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button{cursor:pointer;border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:8px 14px;min-height:38px}
+button.pri{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1217);font-weight:600}
+button.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,var(--rule))}
+button:disabled{opacity:.5;cursor:default}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px max(3vw,16px);border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:18px;margin:0 8px 0 0}
+header select{width:auto}
+.live{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--on)}
+.dot.off{background:var(--red)}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;min-height:34px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+nav.tabs{display:flex;gap:4px;padding:0 max(3vw,16px);border-bottom:1px solid var(--rule);overflow-x:auto}
+nav.tabs button{border:0;background:none;border-bottom:2px solid transparent;border-radius:0;padding:10px 12px}
+nav.tabs button[aria-selected=true]{border-bottom-color:var(--ink);font-weight:600}
+main{padding:16px max(3vw,16px) 40px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:20px;align-items:start}
+.layout.closed{grid-template-columns:minmax(0,1fr)}
+.toolbar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.toolbar input{flex:1 1 200px;width:auto}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--rule);padding:8px}
+td{border-bottom:1px solid var(--rule);padding:10px 8px;vertical-align:middle}
+tr.row{cursor:pointer}
+tr.row:hover,tr.row.sel{background:var(--panel)}
+.fk{font-weight:600}
+.sub{font-size:13px;color:var(--mute)}
+.when{white-space:nowrap;font-size:13px;color:var(--mute)}
+.sw{position:relative;width:44px;height:26px;border-radius:13px;border:0;padding:0;min-height:0;background:var(--rule);flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true]{background:var(--on)}
+.sw[aria-checked=true]::after{left:21px}
+.panel{border:1px solid var(--rule);border-radius:12px;padding:16px;background:var(--bg);position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto}
+.panel h2{font-size:18px;margin:0}
+.ph{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.row2{display:flex;gap:10px;align-items:center}
+.slices{display:grid;gap:8px}
+.slice{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:10px;align-items:center}
+.slice input[type=range]{padding:0;border:0}
+.slice output{text-align:right;font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.hist{margin-top:18px;border-top:1px solid var(--rule);padding-top:10px}
+.hist li{font-size:13px;margin:4px 0}
+.hist ul{padding-left:18px;margin:6px 0}
+.card{border:1px solid var(--rule);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h3{margin:0 0 8px;font-size:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.pill{display:inline-block;font-size:12px;border-radius:10px;padding:1px 8px;background:var(--panel);border:1px solid var(--rule);white-space:nowrap}
+.pill.ok{color:var(--on);border-color:currentColor}
+.pill.warn{color:var(--red);border-color:currentColor}
+.empty{color:var(--mute);padding:24px 8px;text-align:center}
+.scroll{overflow-x:auto}
+details summary{cursor:pointer;font-size:13px;color:var(--blue)}
+pre{background:var(--panel);border-radius:8px;padding:8px;font-size:12px;overflow-x:auto;margin:6px 0}
+#login{max-width:420px;margin:12vh auto;padding:24px;border:1px solid var(--rule);border-radius:14px}
+#login h1{margin:0 0 6px;font-size:24px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:min(92vw,560px);display:none;z-index:20}
+#toast.err{background:var(--red);color:#fff}
+dialog{border:1px solid var(--rule);border-radius:14px;padding:20px;background:var(--bg);color:var(--ink);width:min(92vw,520px)}
+dialog::backdrop{background:rgb(0 0 0 / .4)}
+.secret{background:var(--panel);border:1px dashed var(--blue);border-radius:8px;padding:10px;margin-top:10px}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none}.hide-sm{display:none}}
+</style>
+</head>
+<body>
+
+<div id="login" hidden>
+ <h1>Feature flags</h1>
+ <p class="sub">Sign in with an admin API key (<code>ff_adm_…</code>). It is kept in this browser tab only.</p>
+ <form id="loginForm">
+  <label for="keyInput">Admin key</label>
+  <input id="keyInput" type="password" autocomplete="off" required>
+  <div class="actions"><button class="pri" type="submit">Sign in</button><button type="button" id="devKey" hidden>Use local dev key</button></div>
+ </form>
+</div>
+
+<div id="app" hidden>
+ <header>
+  <h1>Feature flags</h1>
+  <select id="projSel" aria-label="Project"></select>
+  <div class="seg" id="envSeg" role="group" aria-label="Environment"></div>
+  <span class="grow"></span>
+  <span class="live" id="live"><span class="dot"></span><span>Live</span></span>
+  <button id="logout">Sign out</button>
+ </header>
+ <nav class="tabs" role="tablist">
+  <button role="tab" data-tab="flags" aria-selected="true">Flags</button>
+  <button role="tab" data-tab="audit">Audit log</button>
+  <button role="tab" data-tab="cleanup">Cleanup</button>
+  <button role="tab" data-tab="setup">Setup</button>
+ </nav>
+ <main>
+  <section id="tab-flags">
+   <div class="layout closed" id="layout">
+    <div>
+     <div class="toolbar"><input id="search" type="search" placeholder="Search flags" aria-label="Search flags"><button class="pri" id="newFlag">New flag</button></div>
+     <div class="scroll"><table><thead><tr><th style="width:60px">On</th><th>Flag</th><th>Serving</th><th class="hide-sm">Changed</th></tr></thead><tbody id="flagRows"></tbody></table></div>
+    </div>
+    <aside class="panel" id="editor" hidden></aside>
+   </div>
+  </section>
+  <section id="tab-audit" hidden><div class="scroll"><table><thead><tr><th>When</th><th>Change</th><th>Who</th><th>Details</th></tr></thead><tbody id="auditRows"></tbody></table></div></section>
+  <section id="tab-cleanup" hidden>
+   <div class="toolbar"><label for="staleDays" style="margin:0;align-self:center">Unchanged for at least</label><select id="staleDays" style="width:auto"><option value="0">0 days (show all)</option><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></div>
+   <div id="staleList"></div>
+  </section>
+  <section id="tab-setup" hidden><div class="grid2" id="setup"></div></section>
+ </main>
+</div>
+
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const S={key:null,projects:[],project:null,envs:[],env:null,flags:[],sel:null,draft:null,tab:'flags',versions:'',dirty:false};
+const $=s=>document.querySelector(s);
+const h=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(v==null||v===false)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='text')e.textContent=v;else e.setAttribute(k,v===true?'':v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e};
+const store={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch{}}};
+let toastT;
+const toast=(msg,err)=>{const t=$('#toast');t.textContent=msg;t.className=err?'err':'';t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',err?6000:2500)};
+const ago=iso=>{const s=(Date.now()-new Date(iso))/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';return Math.floor(s/86400)+' d ago'};
+
+async function api(method,path,body){
+ const r=await fetch(path,{method,headers:{Authorization:'Bearer '+S.key,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+ if(r.status===401){logout();throw new Error('Key rejected')}
+ if(r.status===204)return null;
+ const data=await r.json().catch(()=>null);
+ if(!r.ok){let d=data&&data.detail;if(Array.isArray(d))d=d.map(x=>(x.loc||[]).slice(1).join('.')+': '+x.msg).join('; ');throw new Error(d||('HTTP '+r.status))}
+ return data;
+}
+
+/* ---------- auth ---------- */
+function logout(){store.set('ffkey',null);S.key=null;$('#app').hidden=true;$('#login').hidden=false}
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();S.key=$('#keyInput').value.trim();try{await api('GET','/projects');store.set('ffkey',S.key);start()}catch(err){toast(err.message,true)}});
+if(['localhost','127.0.0.1'].includes(location.hostname)){$('#devKey').hidden=false;$('#devKey').onclick=()=>{$('#keyInput').value='ff_adm_dev_bootstrap_key_change_me'}}
+$('#logout').onclick=logout;
+
+/* ---------- loading ---------- */
+async function start(){
+ $('#login').hidden=true;$('#app').hidden=false;
+ S.projects=await api('GET','/projects');
+ const saved=store.get('ffproj');
+ S.project=(S.projects.find(p=>p.key===saved)||S.projects[0]||{}).key||null;
+ renderProjects();
+ await loadProject();
+}
+function renderProjects(){
+ const sel=$('#projSel');sel.replaceChildren(...S.projects.map(p=>h('option',{value:p.key,selected:p.key===S.project},p.name+' ('+p.key+')')),h('option',{value:'__new'},'+ New project'));
+ if(!S.projects.length)sel.value='__new';
+}
+$('#projSel').onchange=async e=>{if(e.target.value==='__new'){newProjectDialog();e.target.value=S.project||'__new';return}S.project=e.target.value;store.set('ffproj',S.project);S.sel=null;await loadProject()};
+async function loadProject(){
+ if(!S.project){S.envs=[];S.flags=[];renderAll();if(!S.projects.length)newProjectDialog();return}
+ [S.envs,S.flags]=await Promise.all([api('GET',`/projects/${S.project}/environments`),api('GET',`/projects/${S.project}/flags`)]);
+ S.versions=S.envs.map(e=>e.key+':'+e.version).join();
+ const savedEnv=store.get('ffenv');
+ if(!S.envs.some(e=>e.key===S.env))S.env=(S.envs.find(e=>e.key===savedEnv)||S.envs[S.envs.length-1]||{}).key||null;
+ renderAll();
+}
+function renderAll(){renderEnvs();renderFlags();renderEditor();if(S.tab!=='flags')loadTab()}
+function renderEnvs(){$('#envSeg').replaceChildren(...S.envs.map(e=>h('button',{'aria-pressed':String(e.key===S.env),onclick:()=>{S.env=e.key;store.set('ffenv',e.key);S.draft=null;renderAll()}},e.key)))}
+
+/* ---------- flag helpers ---------- */
+const envCfg=f=>f.environments.find(e=>e.environment_key===S.env);
+const countTargets=c=>Object.values(c.targets||{}).reduce((n,a)=>n+a.length,0);
+function serving(c){
+ if(!c)return'not configured';
+ if(!c.enabled)return'Off, serves '+c.off_variation;
+ const parts=[];
+ const d=c.default_rule;
+ if(d.rollout)parts.push('Rollout '+d.rollout.filter(s=>s.weight>0).map(s=>s.variation+' '+(s.weight/1000)+'%').join(', '));
+ else parts.push((c.rules.length?'Default ':'Everyone gets ')+d.variation);
+ if(c.rules.length)parts.unshift(c.rules.length+(c.rules.length>1?' rules':' rule'));
+ const t=countTargets(c);if(t)parts.push(t+' targeted');
+ return parts.join(', ');
+}
+const cleanCfg=c=>({enabled:c.enabled,off_variation:c.off_variation,targets:c.targets||{},rules:c.rules||[],default_rule:c.default_rule.rollout?{rollout:c.default_rule.rollout}:{variation:c.default_rule.variation}});
+async function saveCfg(flagKey,cfg){
+ const out=await api('PUT',`/projects/${S.project}/flags/${flagKey}/environments/${S.env}`,cleanCfg(cfg));
+ const f=S.flags.find(x=>x.key===flagKey);const i=f.environments.findIndex(e=>e.environment_key===S.env);f.environments[i]=out;
+ return out;
+}
+
+/* ---------- flags table ---------- */
+function renderFlags(){
+ const q=$('#search').value.trim().toLowerCase();
+ const list=S.flags.filter(f=>!q||f.key.includes(q)||f.name.toLowerCase().includes(q));
+ if(!S.project||!S.env){$('#flagRows').replaceChildren(h('tr',{},h('td',{colspan:4,class:'empty'},S.project?'Create an environment in Setup to start.':'Create a project to start.')));return}
+ if(!list.length){$('#flagRows').replaceChildren(h('tr',{},h('td',{colspan:4,class:'empty'},q?'No flags match.':'No flags yet. Create one with New flag.')));return}
+ $('#flagRows').replaceChildren(...list.map(f=>{
+  const c=envCfg(f);
+  const sw=h('button',{class:'sw',role:'switch','aria-checked':String(!!(c&&c.enabled)),'aria-label':'Toggle '+f.key+' in '+S.env,onclick:async ev=>{ev.stopPropagation();sw.disabled=true;try{await saveCfg(f.key,{...c,enabled:!c.enabled});toast(`${f.key} ${!c.enabled?'on':'off'} in ${S.env}`);if(S.sel===f.key)S.draft=null;renderFlags();renderEditor()}catch(e){toast(e.message,true)}finally{sw.disabled=false}}});
+  return h('tr',{class:'row'+(S.sel===f.key?' sel':''),onclick:()=>{S.sel=f.key;S.draft=null;renderFlags();renderEditor()}},
+   h('td',{},sw),
+   h('td',{},h('div',{class:'fk'},f.key),h('div',{class:'sub'},f.name+' · '+f.flag_type)),
+   h('td',{},serving(c)),
+   h('td',{class:'when hide-sm'},c?ago(c.updated_at):''));
+ }));
+}
+$('#search').oninput=renderFlags;
+
+/* ---------- editor ---------- */
+function renderEditor(){
+ const ed=$('#editor');const f=S.flags.find(x=>x.key===S.sel);
+ $('#layout').classList.toggle('closed',!f);ed.hidden=!f;if(!f){ed.replaceChildren();return}
+ const c=envCfg(f);if(!c){ed.replaceChildren(h('p',{},'No config for this environment.'));return}
+ if(!S.draft)S.draft=JSON.parse(JSON.stringify(c));
+ const d=S.draft;const vars=f.variations.map(v=>v.key);
+ const varOpts=sel=>vars.map(k=>h('option',{value:k,selected:k===sel},k));
+ const mode=d.default_rule.rollout?'rollout':'single';
+ const enabledSw=h('button',{class:'sw',role:'switch','aria-checked':String(d.enabled),'aria-label':'Enabled',onclick:()=>{d.enabled=!d.enabled;renderEditor()}});
+
+ let serveBlock;
+ if(mode==='single'){
+  serveBlock=h('select',{id:'defVar',onchange:e=>{d.default_rule={variation:e.target.value}}},varOpts(d.default_rule.variation));
+ }else{
+  const slices=vars.map(k=>({variation:k,weight:(d.default_rule.rollout.find(s=>s.variation===k)||{weight:0}).weight}));
+  const rebalance=(idx,val)=>{val=Math.round(val*1000);if(vars.length===2){slices[idx].weight=val;slices[1-idx].weight=100000-val}else{slices[idx].weight=val;const rest=100000-slices.reduce((n,s,i)=>n+(i===vars.length-1?0:s.weight),0);slices[vars.length-1].weight=Math.max(0,rest)}d.default_rule={rollout:slices.map(s=>({...s}))};renderEditor()};
+  serveBlock=h('div',{class:'slices'},slices.map((s,i)=>h('div',{class:'slice'},h('span',{},s.variation),h('input',{type:'range',min:0,max:100,step:1,value:s.weight/1000,'aria-label':s.variation+' percent',disabled:vars.length>2&&i===vars.length-1,onchange:e=>rebalance(i,+e.target.value)}),h('output',{},(s.weight/1000)+'%'))),
+   vars.length>2?h('div',{class:'sub'},'The last variation takes the remainder.'):null);
+ }
+ const modeSel=h('div',{class:'seg',role:'group','aria-label':'Default rule type'},
+  h('button',{'aria-pressed':String(mode==='single'),onclick:()=>{d.default_rule={variation:d.default_rule.variation||vars[0]};renderEditor()}},'One variation'),
+  h('button',{'aria-pressed':String(mode==='rollout'),onclick:()=>{if(mode==='rollout')return;const first=d.default_rule.variation||vars[0];d.default_rule={rollout:vars.map(k=>({variation:k,weight:k===first?100000:0}))};renderEditor()}},'Percentage rollout'));
+
+ const targetAreas=vars.flatMap(k=>[h('label',{for:'tg-'+k},'Always serve '+k+' to (user keys, comma or newline)'),h('textarea',{id:'tg-'+k,style:'min-height:48px',onchange:e=>{const ids=e.target.value.split(/[\s,]+/).map(x=>x.trim()).filter(Boolean);if(ids.length)d.targets[k]=ids;else delete d.targets[k]}},(d.targets[k]||[]).join(', '))]);
+ const rulesTa=h('textarea',{id:'rulesJson',onchange:e=>{try{const v=JSON.parse(e.target.value||'[]');if(!Array.isArray(v))throw new Error('Rules must be a JSON array');d.rules=v;e.target.setCustomValidity('')}catch(err){e.target.setCustomValidity(err.message);toast('Rules JSON: '+err.message,true)}}},JSON.stringify(d.rules,null,2));
+
+ const saveBtn=h('button',{class:'pri',onclick:async()=>{if(!rulesTa.checkValidity()){toast('Fix the rules JSON first',true);return}saveBtn.disabled=true;try{await saveCfg(f.key,d);S.draft=null;toast('Saved '+f.key+' in '+S.env);renderFlags();renderEditor()}catch(e){toast(e.message,true)}finally{saveBtn.disabled=false}}},'Save '+S.env);
+ const hist=h('div',{class:'hist'},h('div',{class:'sub'},'Recent changes'),h('ul',{id:'flagHist'},h('li',{class:'sub'},'Loading…')));
+ ed.replaceChildren(
+  h('div',{class:'ph'},h('div',{},h('h2',{},f.key),h('div',{class:'sub'},f.name+(f.description?' — '+f.description:''))),h('button',{'aria-label':'Close editor',onclick:()=>{S.sel=null;S.draft=null;renderFlags();renderEditor()}},'Close')),
+  h('div',{class:'sub',style:'margin-top:6px'},'Editing ',h('b',{},S.env),'. Variations: ',f.variations.map(v=>v.key+' = '+JSON.stringify(v.value)).join(', ')),
+  h('label',{},'Enabled'),h('div',{class:'row2'},enabledSw,h('span',{},d.enabled?'On: rules below apply':'Off: everyone gets the off variation')),
+  h('label',{for:'offVar'},'Off variation'),h('select',{id:'offVar',onchange:e=>{d.off_variation=e.target.value}},varOpts(d.off_variation)),
+  h('label',{},'Default rule (when no target or rule matches)'),modeSel,h('div',{style:'margin-top:10px'},serveBlock),
+  ...targetAreas,
+  h('label',{for:'rulesJson'},'Rules, in order (JSON). First match wins.'),rulesTa,
+  h('details',{},h('summary',{},'Rule format'),h('pre',{},'[{"id": "pune-beta",\n  "clauses": [{"attribute": "city", "operator": "equals", "value": "Pune"}],\n  "variation": "on"}]\n\noperators: equals, in, not_in, contains, starts_with, gt, lt\nuse "rollout": [{"variation": "on", "weight": 20000}, ...] instead of\n"variation" for a % rollout (weights sum to 100000)')),
+  h('div',{class:'actions'},saveBtn,h('button',{onclick:()=>{S.draft=null;renderEditor()}},'Discard'),h('span',{class:'grow'}),h('button',{class:'danger',onclick:()=>deleteFlag(f.key)},'Delete flag')),
+  hist);
+ loadFlagHistory(f.key);
+}
+async function loadFlagHistory(key){
+ try{const logs=await api('GET',`/projects/${S.project}/audit-logs?limit=200`);
+  const mine=logs.filter(l=>l.entity_key===key||l.entity_key.startsWith(key+'@')).slice(0,8);
+  const ul=$('#flagHist');if(!ul)return;
+  ul.replaceChildren(...(mine.length?mine.map(l=>h('li',{},describe(l)+' — '+ago(l.created_at)+' by '+l.actor_label)):[h('li',{class:'sub'},'No changes recorded.')]));
+ }catch{}
+}
+function describe(l){
+ const [flag,env]=l.entity_key.split('@');
+ if(l.entity_type==='flag_environment'&&l.before_state&&l.after_state){
+  const b=l.before_state,a=l.after_state;
+  if(b.enabled!==a.enabled)return `${flag} turned ${a.enabled?'on':'off'} in ${env}`;
+  return `${flag} rules updated in ${env}`;
+ }
+ return `${l.entity_type.replace('_',' ')} ${l.entity_key} ${l.action}`;
+}
+async function deleteFlag(key){
+ if(!await confirmDlg(`Delete flag “${key}”?`,'This removes it from every environment. SDKs fall back to their code defaults.','Delete'))return;
+ try{await api('DELETE',`/projects/${S.project}/flags/${key}`);S.flags=S.flags.filter(f=>f.key!==key);S.sel=null;S.draft=null;toast('Deleted '+key);renderFlags();renderEditor()}catch(e){toast(e.message,true)}
+}
+
+/* ---------- dialogs ---------- */
+const dlg=$('#dlg');
+function confirmDlg(title,body,ok){return new Promise(res=>{dlg.replaceChildren(h('h3',{style:'margin-top:0'},title),h('p',{},body),h('div',{class:'actions'},h('button',{class:'danger',onclick:()=>{dlg.close();res(true)}},ok),h('button',{onclick:()=>{dlg.close();res(false)}},'Cancel')));dlg.onclose=()=>res(false);dlg.showModal()})}
+function formDlg(title,fields,submitLabel,onSubmit){
+ const form=h('form',{method:'dialog'},h('h3',{style:'margin-top:0'},title),fields,h('div',{class:'actions'},h('button',{class:'pri',type:'submit'},submitLabel),h('button',{type:'button',onclick:()=>dlg.close()},'Cancel')));
+ form.addEventListener('submit',async e=>{e.preventDefault();const btn=form.querySelector('button[type=submit]');btn.disabled=true;try{await onSubmit(new FormData(form));dlg.close()}catch(err){toast(err.message,true)}finally{btn.disabled=false}});
+ dlg.replaceChildren(form);dlg.onclose=null;dlg.showModal();
+}
+const field=(name,label,attrs={})=>[h('label',{for:'f-'+name},label),h('input',{id:'f-'+name,name,...attrs})];
+const slugAttrs={required:true,pattern:'[a-z0-9][a-z0-9_\\-]{0,62}',title:'lowercase letters, digits, - and _'};
+
+function newProjectDialog(){
+ formDlg('New project',[...field('key','Key',{...slugAttrs,placeholder:'checkout'}),...field('name','Name',{required:true,placeholder:'Checkout'}),h('p',{class:'sub'},'Creates dev and prod environments too.')],'Create',async fd=>{
+  const key=fd.get('key');await api('POST','/projects',{key,name:fd.get('name')});
+  for(const env of['dev','prod'])await api('POST',`/projects/${key}/environments`,{key:env,name:env});
+  S.projects=await api('GET','/projects');S.project=key;store.set('ffproj',key);S.env='dev';renderProjects();await loadProject();toast('Project created');
+ });
+}
+$('#newFlag').onclick=()=>{
+ if(!S.project)return newProjectDialog();
+ const typeSel=h('select',{id:'f-type',name:'type',onchange:()=>{varsTa.disabled=typeSel.value==='boolean';varsTa.value=typeSel.value==='boolean'?'on = true\noff = false':'control = "control"\nvariant-a = "variant-a"'}},['boolean','string','number','json'].map(t=>h('option',{value:t},t)));
+ const varsTa=h('textarea',{id:'f-vars',name:'vars',disabled:true,style:'min-height:70px'},'on = true\noff = false');
+ formDlg('New flag',[...field('key','Key',{...slugAttrs,placeholder:'new-checkout-page'}),...field('name','Name',{required:true}),...field('description','Description (optional)'),h('label',{for:'f-type'},'Type'),typeSel,h('label',{for:'f-vars'},'Variations: one per line, key = JSON value. The first is served by default, the last when off.'),varsTa,h('p',{class:'sub'},'The flag starts off in every environment.')],'Create flag',async fd=>{
+  const lines=varsTa.value.split('\n').map(l=>l.trim()).filter(Boolean);
+  const variations=lines.map(l=>{const i=l.indexOf('=');if(i<1)throw new Error('Each variation needs key = value');return{key:l.slice(0,i).trim(),value:JSON.parse(l.slice(i+1).trim())}});
+  if(variations.length<2)throw new Error('Add at least two variations');
+  const flag=await api('POST',`/projects/${S.project}/flags`,{key:fd.get('key'),name:fd.get('name'),description:fd.get('description')||'',flag_type:typeSel.value,variations,off_variation:variations[variations.length-1].key,default_variation:variations[0].key});
+  S.flags.push(flag);S.sel=flag.key;S.draft=null;renderFlags();renderEditor();toast('Created '+flag.key);
+ });
+};
+
+/* ---------- other tabs ---------- */
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='tab-'+S.tab);loadTab()});
+async function loadTab(){try{if(S.tab==='audit')await loadAudit();if(S.tab==='cleanup')await loadStale();if(S.tab==='setup')await loadSetup()}catch(e){toast(e.message,true)}}
+async function loadAudit(){
+ if(!S.project)return;
+ const logs=await api('GET',`/projects/${S.project}/audit-logs?limit=100`);
+ $('#auditRows').replaceChildren(...(logs.length?logs.map(l=>h('tr',{},h('td',{class:'when',title:new Date(l.created_at).toLocaleString()},ago(l.created_at)),h('td',{},describe(l)),h('td',{class:'sub'},l.actor_label),h('td',{},h('details',{},h('summary',{},'before / after'),h('pre',{},'before: '+JSON.stringify(l.before_state,null,1)+'\n\nafter: '+JSON.stringify(l.after_state,null,1)))))):[h('tr',{},h('td',{colspan:4,class:'empty'},'No changes yet.'))]));
+}
+async function loadStale(){
+ if(!S.project)return;
+ const days=$('#staleDays').value;const list=await api('GET',`/projects/${S.project}/flags/stale?days=${days}`);
+ $('#staleList').replaceChildren(...(list.length?list.map(f=>h('div',{class:'card'},h('div',{class:'ph'},h('h3',{},f.key),h('span',{class:'pill '+(f.removable?'ok':'')},f.removable?'Safe to remove':'In use')),h('p',{style:'margin:0 0 8px'},f.suggestion),h('div',{class:'sub'},'Unchanged for '+f.days_unchanged+' days. ',f.environments.map(e=>e.environment_key+': '+(e.state==='targeted'?'targeting':e.state==='off'?'off ('+e.serving+')':'everyone gets '+e.serving)).join(', ')))):[h('p',{class:'empty'},'No flags unchanged for that long.')]));
+}
+$('#staleDays').onchange=loadStale;
+async function loadSetup(){
+ if(!S.project){$('#setup').replaceChildren(h('div',{class:'card'},h('button',{class:'pri',onclick:newProjectDialog},'Create a project')));return}
+ const keys=await api('GET',`/projects/${S.project}/keys`);
+ const envName=id=>(S.envs.find(e=>e.id===id)||{}).key||'project-wide';
+ const keyOut=h('div');
+ const envCard=h('div',{class:'card'},h('h3',{},'Environments'),
+  h('table',{},h('tbody',{},S.envs.map(e=>h('tr',{},h('td',{class:'fk'},e.key),h('td',{},e.name),h('td',{class:'sub'},'config v'+e.version))))),
+  h('div',{class:'actions'},h('button',{onclick:()=>formDlg('New environment',[...field('key','Key',{...slugAttrs,placeholder:'staging'}),...field('name','Name',{required:true,placeholder:'Staging'})],'Create',async fd=>{await api('POST',`/projects/${S.project}/environments`,{key:fd.get('key'),name:fd.get('name')});await loadProject();toast('Environment created')})},'New environment')));
+ const envSel=h('select',{id:'kenv'},S.envs.map(e=>h('option',{value:e.key,selected:e.key===S.env},e.key)));
+ const keyName=h('input',{id:'kname',placeholder:'checkout-service',required:true});
+ const keyCard=h('div',{class:'card'},h('h3',{},'SDK keys'),h('p',{class:'sub',style:'margin-top:0'},'Read-only keys for one environment. Use them in the SDK or for POST /evaluate.'),
+  h('div',{class:'scroll'},h('table',{},h('tbody',{},keys.filter(k=>!k.revoked_at).map(k=>h('tr',{},h('td',{},h('div',{class:'fk'},k.name),h('div',{class:'sub'},h('code',{},k.key_prefix+'…'))),h('td',{},h('span',{class:'pill'},k.role)),h('td',{class:'sub'},envName(k.environment_id)),h('td',{},k.role==='sdk'?h('button',{class:'danger',onclick:async()=>{if(await confirmDlg('Revoke '+k.name+'?','Apps using this key stop receiving updates immediately.','Revoke')){await api('DELETE',`/projects/${S.project}/keys/${k.id}`);toast('Key revoked');loadSetup()}}},'Revoke'):null)))))),
+  h('label',{for:'kname'},'New key name'),keyName,h('label',{for:'kenv'},'Environment'),envSel,
+  h('div',{class:'actions'},h('button',{class:'pri',onclick:async()=>{if(!keyName.value.trim()){keyName.focus();return}try{const k=await api('POST',`/projects/${S.project}/keys`,{name:keyName.value.trim(),role:'sdk',environment_key:envSel.value});const code=h('code',{},k.raw_key);keyOut.replaceChildren(h('div',{class:'secret'},h('div',{class:'sub'},'Copy this key now; it will not be shown again.'),code,h('div',{class:'actions'},h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(k.raw_key);toast('Copied')}catch{toast('Select the key and copy it manually',true)}}},'Copy'))));keyName.value='';const fresh=await api('GET',`/projects/${S.project}/keys`);keys.splice(0,keys.length,...fresh)}catch(e){toast(e.message,true)}}},'Create SDK key')),keyOut);
+ $('#setup').replaceChildren(envCard,keyCard);
+}
+
+/* ---------- live refresh ---------- */
+let failures=0;
+setInterval(async()=>{
+ if(!S.key||!S.project||document.hidden)return;
+ try{
+  const envs=await api('GET',`/projects/${S.project}/environments`);
+  const v=envs.map(e=>e.key+':'+e.version).join();failures=0;$('#live').replaceChildren(h('span',{class:'dot'}),h('span',{},'Live'));
+  if(v!==S.versions){
+   const cur=S.sel&&S.flags.find(f=>f.key===S.sel);const editing=!!(S.draft&&cur&&JSON.stringify(S.draft)!==JSON.stringify(envCfg(cur)||{}));
+   S.versions=v;S.envs=envs;S.flags=await api('GET',`/projects/${S.project}/flags`);
+   renderEnvs();renderFlags();if(!editing){S.draft=null;renderEditor()}else toast('This flag changed elsewhere; save will overwrite it',true);
+   if(S.tab!=='flags')loadTab();
+  }
+ }catch{if(++failures>1)$('#live').replaceChildren(h('span',{class:'dot off'}),h('span',{},'Reconnecting'))}
+},3000);
+
+S.key=store.get('ffkey');
+if(S.key)start().catch(()=>logout());else logout();
+}
+</script>
+</body>
+</html>

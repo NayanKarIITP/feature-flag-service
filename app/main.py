@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 
 from app.auth import ensure_bootstrap_admin_key
@@ -22,6 +24,7 @@ from app.routes.stream import router as stream_router
 from app.store import ConfigStore
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
+UI_DIR = Path(__file__).resolve().parent / "ui"
 
 
 @asynccontextmanager
@@ -80,3 +83,11 @@ app.include_router(flags_sdk_router)
 app.include_router(stream_router)
 app.include_router(evaluate_router)
 app.include_router(audit_router)
+
+# Admin dashboard: a static single-page app that calls the API with an admin key.
+app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")
+
+
+@app.get("/", include_in_schema=False)
+async def root() -> RedirectResponse:
+    return RedirectResponse(url="/ui/")

@@ -117,3 +117,13 @@ async def test_metrics_endpoint_exposes_request_and_evaluation_counters(client):
     assert 'ff_flag_evaluations_total{reason="OFF"}' in text
     assert "ff_sse_clients" in text
     assert resp.headers["x-request-id"]
+
+
+async def test_admin_ui_is_served_and_root_redirects(client):
+    root = await client.get("/")
+    assert root.status_code == 307
+    assert root.headers["location"] == "/ui/"
+    ui = await client.get("/ui/")
+    assert ui.status_code == 200
+    assert "text/html" in ui.headers["content-type"]
+    assert "<title>Feature Flags Admin</title>" in ui.text
