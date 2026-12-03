@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: feature-flags-sdk
+Version: 0.1.0
+Summary: Server-side Python SDK for the Feature Flag Service
+Requires-Python: >=3.12
+Requires-Dist: httpx<1.0.0,>=0.27.0
