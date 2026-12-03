@@ -1,11 +1,9 @@
-import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.auth import AuthContext, require_sdk
-from app.db import get_pool
 from app.evaluator import EvaluationContext, evaluate_all_flags
 from app.schemas import EvaluatedFlagOut, EvaluateRequest, EvaluateResponse
-from app.store import load_environment_config_from_db
+from app.store import ConfigStore, get_store
 
 router = APIRouter(tags=["evaluate"])
 
@@ -14,12 +12,11 @@ router = APIRouter(tags=["evaluate"])
 async def evaluate_flags(
     payload: EvaluateRequest,
     auth: AuthContext = Depends(require_sdk),
-    pool: asyncpg.Pool = Depends(get_pool),
+    store: ConfigStore = Depends(get_store),
 ) -> EvaluateResponse:
     assert auth.environment_id is not None
 
-    async with pool.acquire() as conn:
-        config = await load_environment_config_from_db(conn, auth.environment_id)
+    config = await store.get_environment_config(auth.environment_id)
     if config is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

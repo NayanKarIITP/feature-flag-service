@@ -218,6 +218,20 @@ class EvaluateResponse(BaseModel):
     flags: dict[str, EvaluatedFlagOut]
 
 
+class AuditLogOut(BaseModel):
+    id: UUID
+    project_id: UUID
+    environment_id: UUID | None
+    actor_key_id: UUID | None
+    actor_label: str
+    entity_type: str
+    entity_key: str
+    action: str
+    before_state: dict[str, Any] | None
+    after_state: dict[str, Any] | None
+    created_at: datetime
+
+
 def validate_flag_env_against_variations(
     config: FlagEnvironmentConfigUpdate,
     variation_keys: set[str],

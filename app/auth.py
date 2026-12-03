@@ -13,11 +13,17 @@ from app.db import get_pool
 @dataclass(frozen=True)
 class AuthContext:
     key_id: UUID
+    key_name: str
+    key_prefix: str
     role: Literal["admin", "sdk"]
     project_id: UUID | None
     environment_id: UUID | None
     project_key: str | None
     environment_key: str | None
+
+    @property
+    def actor_label(self) -> str:
+        return f"{self.key_name} ({self.key_prefix})"
 
 
 def hash_api_key(raw_key: str) -> str:
@@ -80,6 +86,8 @@ async def get_auth_context(
             """
             SELECT
                 k.id AS key_id,
+                k.name AS key_name,
+                k.key_prefix,
                 k.role,
                 k.project_id,
                 k.environment_id,
@@ -102,6 +110,8 @@ async def get_auth_context(
 
     return AuthContext(
         key_id=row["key_id"],
+        key_name=row["key_name"],
+        key_prefix=row["key_prefix"],
         role=row["role"],
         project_id=row["project_id"],
         environment_id=row["environment_id"],

@@ -1,6 +1,7 @@
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.audit import record_audit_log
 from app.auth import AuthContext, require_admin
 from app.db import get_pool
 from app.routes.deps import get_project_or_404
@@ -118,6 +119,18 @@ async def create_environment(
                     fallback_var,
                     {"variation": fallback_var},
                 )
+
+            await record_audit_log(
+                conn,
+                project_id=project["id"],
+                environment_id=env_row["id"],
+                actor_key_id=auth.key_id,
+                actor_label=auth.actor_label,
+                entity_type="environment",
+                entity_key=payload.key,
+                action="created",
+                after_state={"key": payload.key, "name": payload.name},
+            )
 
     return EnvironmentOut(**dict(env_row))
 
