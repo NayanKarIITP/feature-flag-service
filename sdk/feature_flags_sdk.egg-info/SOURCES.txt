@@ -1,9 +1,0 @@
-pyproject.toml
-feature_flags/__init__.py
-feature_flags/client.py
-feature_flags/evaluator.py
-feature_flags_sdk.egg-info/PKG-INFO
-feature_flags_sdk.egg-info/SOURCES.txt
-feature_flags_sdk.egg-info/dependency_links.txt
-feature_flags_sdk.egg-info/requires.txt
-feature_flags_sdk.egg-info/top_level.txt
