@@ -7,6 +7,8 @@ from redis.asyncio import Redis
 from app.auth import ensure_bootstrap_admin_key
 from app.config import settings
 from app.db import create_pool, run_migrations
+from app.limits import BodySizeLimitMiddleware, TokenBucketLimiter
+from app.observability import PUBSUB_CONNECTED, SSE_CLIENTS, ObservabilityMiddleware, configure_logging
 from app.pubsub import PubSubManager, StreamHub
 from app.routes.audit import router as audit_router
 from app.routes.evaluate import router as evaluate_router
@@ -14,6 +16,7 @@ from app.routes.flags import admin_router as flags_admin_router
 from app.routes.flags import sdk_router as flags_sdk_router
 from app.routes.health import router as health_router
 from app.routes.keys import router as keys_router
+from app.routes.metrics import router as metrics_router
 from app.routes.projects import router as projects_router
 from app.routes.stream import router as stream_router
 from app.store import ConfigStore
@@ -23,6 +26,7 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configure_logging(settings.log_level, settings.log_format, settings.instance_id)
     pool = await create_pool(settings.database_url)
     redis = Redis.from_url(
         settings.redis_url,
@@ -43,6 +47,13 @@ async def lifespan(app: FastAPI):
     app.state.store = store
     app.state.hub = hub
     app.state.pubsub = pubsub
+    app.state.rate_limiter = (
+        TokenBucketLimiter(settings.sdk_rate_limit_per_second, settings.sdk_rate_limit_burst)
+        if settings.sdk_rate_limit_per_second > 0
+        else None
+    )
+    SSE_CLIENTS.set_function(hub.subscriber_count)
+    PUBSUB_CONNECTED.set(0)
 
     try:
         await run_migrations(pool, MIGRATIONS_DIR)
@@ -55,9 +66,13 @@ async def lifespan(app: FastAPI):
         await pool.close()
 
 
-app = FastAPI(title="Feature Flag Service", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Feature Flag Service", version="0.2.0", lifespan=lifespan)
+# Middleware added last runs first: observability wraps the size limit so 413s are counted.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
+app.add_middleware(ObservabilityMiddleware)
 
 app.include_router(health_router)
+app.include_router(metrics_router)
 app.include_router(projects_router)
 app.include_router(keys_router)
 app.include_router(flags_admin_router)

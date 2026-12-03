@@ -218,6 +218,26 @@ class EvaluateResponse(BaseModel):
     flags: dict[str, EvaluatedFlagOut]
 
 
+class StaleFlagEnvOut(BaseModel):
+    environment_key: str
+    state: Literal["off", "uniform", "targeted"]
+    serving: str | None = Field(
+        default=None,
+        description="Variation every user receives when state is 'off' or 'uniform'.",
+    )
+
+
+class StaleFlagOut(BaseModel):
+    key: str
+    name: str
+    flag_type: FlagType
+    last_changed: datetime
+    days_unchanged: int
+    environments: list[StaleFlagEnvOut]
+    removable: bool
+    suggestion: str
+
+
 class AuditLogOut(BaseModel):
     id: UUID
     project_id: UUID

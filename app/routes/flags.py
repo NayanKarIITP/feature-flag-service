@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, 
 from app.audit import record_audit_log
 from app.auth import AuthContext, require_admin, require_sdk
 from app.db import get_pool
+from app.limits import sdk_rate_limited
 from app.pubsub import PubSubManager, get_pubsub
 from app.routes.deps import get_environment_or_404, get_project_or_404
 from app.schemas import (
@@ -12,6 +13,8 @@ from app.schemas import (
     FlagEnvironmentConfigUpdate,
     FlagOut,
     SdkConfigOut,
+    StaleFlagEnvOut,
+    StaleFlagOut,
     SdkFlagOut,
     validate_flag_env_against_variations,
 )
@@ -171,6 +174,91 @@ async def list_flags(
             project["id"],
         )
         return [await _fetch_flag_out(conn, row) for row in flag_rows]
+
+
+def _classify_flag_env(row: asyncpg.Record) -> StaleFlagEnvOut:
+    if not row["enabled"]:
+        return StaleFlagEnvOut(
+            environment_key=row["environment_key"], state="off", serving=row["off_variation"]
+        )
+    has_targets = any(users for users in (row["targets"] or {}).values())
+    default_rule = row["default_rule"] or {}
+    if not has_targets and not row["rules"] and default_rule.get("variation"):
+        return StaleFlagEnvOut(
+            environment_key=row["environment_key"],
+            state="uniform",
+            serving=default_rule["variation"],
+        )
+    return StaleFlagEnvOut(environment_key=row["environment_key"], state="targeted")
+
+
+# Registered before "/{flag_key}" so "stale" is not captured as a flag key.
+@admin_router.get("/stale", response_model=list[StaleFlagOut])
+async def list_stale_flags(
+    project_key: str,
+    days: int = Query(default=30, ge=0, le=3650),
+    auth: AuthContext = Depends(require_admin),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> list[StaleFlagOut]:
+    """Flags not changed in `days` days, with a cleanup suggestion.
+
+    A flag is *removable* when every environment serves the same single
+    variation to everyone (fully rolled out, or switched off everywhere):
+    the flag check can be replaced by that value in code.
+    """
+    async with pool.acquire() as conn:
+        project = await get_project_or_404(conn, project_key, auth)
+        flag_rows = await conn.fetch(
+            """
+            SELECT f.id, f.key, f.name, f.flag_type,
+                   GREATEST(f.updated_at, COALESCE(MAX(fe.updated_at), f.updated_at)) AS last_changed,
+                   now() AS db_now
+            FROM flags f
+            LEFT JOIN flag_environments fe ON fe.flag_id = f.id
+            WHERE f.project_id = $1
+            GROUP BY f.id
+            HAVING GREATEST(f.updated_at, COALESCE(MAX(fe.updated_at), f.updated_at))
+                   <= now() - make_interval(days => $2)
+            ORDER BY last_changed
+            """,
+            project["id"],
+            days,
+        )
+        result: list[StaleFlagOut] = []
+        for flag in flag_rows:
+            env_rows = await conn.fetch(
+                """
+                SELECT e.key AS environment_key, fe.enabled, fe.off_variation,
+                       fe.targets, fe.rules, fe.default_rule
+                FROM flag_environments fe
+                JOIN environments e ON e.id = fe.environment_id
+                WHERE fe.flag_id = $1
+                ORDER BY e.created_at
+                """,
+                flag["id"],
+            )
+            envs = [_classify_flag_env(r) for r in env_rows]
+            served = {e.serving for e in envs}
+            removable = bool(envs) and all(e.state != "targeted" for e in envs) and len(served) == 1
+            if removable:
+                suggestion = f"Every environment serves '{served.pop()}'. Hard-code it and delete the flag."
+            elif all(e.state != "targeted" for e in envs):
+                suggestion = "Environments serve different fixed values. Finish the rollout or remove it."
+            else:
+                suggestion = "Still targeting or rolling out. Review whether the rollout is finished."
+            result.append(
+                StaleFlagOut(
+                    key=flag["key"],
+                    name=flag["name"],
+                    flag_type=flag["flag_type"],
+                    last_changed=flag["last_changed"],
+                    days_unchanged=(flag["db_now"] - flag["last_changed"]).days,
+                    environments=envs,
+                    removable=removable,
+                    suggestion=suggestion,
+                )
+            )
+    return result
 
 
 @admin_router.get("/{flag_key}", response_model=FlagOut)
@@ -368,7 +456,7 @@ async def get_sdk_config(
     response: Response,
     version: int | None = Query(default=None, ge=1),
     if_none_match: str | None = Header(default=None),
-    auth: AuthContext = Depends(require_sdk),
+    auth: AuthContext = Depends(sdk_rate_limited),
     store: ConfigStore = Depends(get_store),
 ) -> SdkConfigOut | Response:
     assert auth.environment_id is not None

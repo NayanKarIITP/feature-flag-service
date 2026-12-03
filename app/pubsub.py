@@ -9,6 +9,7 @@ from fastapi import Request
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from app.observability import PUBSUB_CONNECTED, REDIS_FALLBACKS
 from app.store import ConfigStore
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,9 @@ class StreamHub:
         queues.discard(queue)
         if not queues:
             self._subscribers.pop(environment_id, None)
+
+    def subscriber_count(self) -> int:
+        return sum(len(queues) for queues in self._subscribers.values())
 
     def active_environment_ids(self) -> list[UUID]:
         return list(self._subscribers.keys())
@@ -108,6 +112,7 @@ class PubSubManager:
         try:
             await self.redis.publish(f"{CHANNEL_PREFIX}{environment_id}", payload)
         except RedisError as exc:
+            REDIS_FALLBACKS.labels(operation="publish").inc()
             logger.warning(
                 "Redis publish failed for env %s after DB commit: %s",
                 environment_id,
@@ -161,6 +166,7 @@ class PubSubManager:
                     logger.info("Invalidated %d cached env configs after (re)subscribe", dropped)
                 self.store.mark_redis_healthy()
                 self.store.enable_memory_cache()
+                PUBSUB_CONNECTED.set(1)
                 await self.catch_up_active_environments()
                 backoff = 0.5
                 logger.info("Subscribed to Redis Pub/Sub %s*", CHANNEL_PREFIX)
@@ -178,6 +184,7 @@ class PubSubManager:
                 raise
             except (RedisError, OSError) as exc:
                 logger.warning("Redis Pub/Sub disconnected (%s); reconnecting in %.1fs", exc, backoff)
+                PUBSUB_CONNECTED.set(0)
                 self.store.disable_and_clear_memory_cache()
                 self.store.mark_redis_disconnected()
                 await asyncio.sleep(backoff)

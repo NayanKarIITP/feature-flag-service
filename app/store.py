@@ -9,6 +9,8 @@ from fastapi import Request
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from app.observability import REDIS_FALLBACKS
+
 logger = logging.getLogger(__name__)
 
 
@@ -138,6 +140,7 @@ class ConfigStore:
                         self.memory_cache[environment_id] = config
                     return config
             except RedisError as exc:
+                REDIS_FALLBACKS.labels(operation="get").inc()
                 self._record_redis_failure()
                 logger.warning("Redis read failed for env %s, falling back to Postgres: %s", environment_id, exc)
 
@@ -155,6 +158,7 @@ class ConfigStore:
                         ex=self.cache_ttl_seconds,
                     )
                 except RedisError as exc:
+                    REDIS_FALLBACKS.labels(operation="set").inc()
                     self._record_redis_failure()
                     logger.warning("Redis write failed for env %s: %s", environment_id, exc)
 
@@ -171,6 +175,7 @@ class ConfigStore:
                 try:
                     await self.redis.delete(_redis_config_key(environment_id))
                 except RedisError as exc:
+                    REDIS_FALLBACKS.labels(operation="delete").inc()
                     logger.warning("Redis delete failed for env %s: %s", environment_id, exc)
             return None
 
@@ -184,6 +189,7 @@ class ConfigStore:
                     ex=self.cache_ttl_seconds,
                 )
             except RedisError as exc:
+                REDIS_FALLBACKS.labels(operation="refresh").inc()
                 logger.warning("Redis cache refresh failed for env %s: %s", environment_id, exc)
         return config
 

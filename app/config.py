@@ -10,6 +10,15 @@ class Settings(BaseSettings):
     instance_id: str = "api-local"
     bootstrap_admin_key: str | None = None
 
+    # Observability
+    log_level: str = "INFO"
+    log_format: str = "json"  # "json" or "text"
+
+    # Hardening
+    sdk_rate_limit_per_second: float = 500.0  # per SDK key, per instance; 0 disables
+    sdk_rate_limit_burst: int = 1000
+    max_request_body_bytes: int = 512 * 1024
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

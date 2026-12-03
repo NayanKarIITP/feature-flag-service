@@ -1,6 +1,6 @@
 [project]
 name = "feature-flag-service"
-version = "0.1.0"
+version = "0.2.0"
 description = "Self-hosted feature flag service with PostgreSQL, Redis, and SSE"
 requires-python = ">=3.12"
 dependencies = [
@@ -9,6 +9,7 @@ dependencies = [
     "asyncpg>=0.30.0,<1.0.0",
     "redis>=5.2.0,<6.0.0",
     "pydantic-settings>=2.6.0,<3.0.0",
+    "prometheus-client>=0.21.0,<1.0.0",
 ]
 
 [project.optional-dependencies]

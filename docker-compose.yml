@@ -66,5 +66,16 @@ services:
       - api-2
       - api-3
 
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - api-1
+      - api-2
+      - api-3
+
 volumes:
   pgdata:

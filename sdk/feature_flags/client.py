@@ -23,7 +23,7 @@ class FeatureFlagClient:
         request_timeout: float = 5.0,
         stream_read_timeout: float = 30.0,
         initial_backoff: float = 0.5,
-        max_backoff: float = 30.0,
+        max_backoff: float = 5.0,
         on_update: Callable[[dict[str, Any]], None] | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
