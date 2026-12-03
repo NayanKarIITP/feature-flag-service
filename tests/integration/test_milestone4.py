@@ -41,20 +41,58 @@ async def test_sse_stream_receives_initial_and_live_updates(client):
     )
 
     events: list[dict] = []
+    two_events = asyncio.Event()
+    disconnect = asyncio.Event()
+    status_codes: list[int] = []
 
-    async def _consume_sse():
-        async with client.stream("GET", "/sdk/stream", headers=auth_headers(sdk_key)) as resp:
-            assert resp.status_code == 200
-            current_event = None
-            async for line in resp.aiter_lines():
-                if line.startswith("event: "):
-                    current_event = line.removeprefix("event: ").strip()
-                elif line.startswith("data: ") and current_event == "config":
-                    events.append(json.loads(line.removeprefix("data: ")))
+    # httpx's ASGITransport buffers the whole response body before returning,
+    # so an endless SSE stream can't be consumed through it. Drive the ASGI app
+    # directly instead, parsing body chunks as they are sent.
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": "/sdk/stream",
+        "raw_path": b"/sdk/stream",
+        "root_path": "",
+        "query_string": b"",
+        "headers": [
+            (b"host", b"test"),
+            (b"authorization", f"Bearer {sdk_key}".encode()),
+        ],
+        "client": ("127.0.0.1", 12345),
+        "server": ("test", 80),
+    }
+    request_sent = False
+
+    async def receive():
+        nonlocal request_sent
+        if not request_sent:
+            request_sent = True
+            return {"type": "http.request", "body": b"", "more_body": False}
+        await disconnect.wait()
+        return {"type": "http.disconnect"}
+
+    buffer = ""
+
+    async def send(message):
+        nonlocal buffer
+        if message["type"] == "http.response.start":
+            status_codes.append(message["status"])
+        elif message["type"] == "http.response.body":
+            buffer += message.get("body", b"").decode()
+            while "\n\n" in buffer:
+                block, buffer = buffer.split("\n\n", 1)
+                lines = block.split("\n")
+                if "event: config" in lines:
+                    data = next(l for l in lines if l.startswith("data: "))
+                    events.append(json.loads(data.removeprefix("data: ")))
                     if len(events) >= 2:
-                        break
+                        two_events.set()
 
-    consumer = asyncio.create_task(_consume_sse())
+    consumer = asyncio.create_task(app(scope, receive, send))
     await asyncio.sleep(0.15)
 
     await client.put(
@@ -69,7 +107,12 @@ async def test_sse_stream_receives_initial_and_live_updates(client):
         headers=admin_h,
     )
 
-    await asyncio.wait_for(consumer, timeout=3.0)
+    try:
+        await asyncio.wait_for(two_events.wait(), timeout=3.0)
+    finally:
+        disconnect.set()
+        await asyncio.wait_for(consumer, timeout=3.0)
+    assert status_codes == [200]
     assert len(events) == 2
     assert events[0]["flags"][0]["enabled"] is False
     assert events[1]["flags"][0]["enabled"] is True

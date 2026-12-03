@@ -8,7 +8,10 @@ def auth_headers(key: str) -> dict[str, str]:
 async def test_health_endpoint(client):
     resp = await client.get("/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["postgres"] == "ok"
+    assert "instance_id" in body
 
 
 async def test_auth_boundaries_and_key_revocation(client):
