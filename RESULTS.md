@@ -138,11 +138,28 @@ The 22 s recovery delay is SDK reconnect backoff: retries double up to `max_back
 had grown large. Lowering `max_backoff` would shorten worst-case recovery at the cost of more retry
 traffic during long outages.
 
+## v0.2.0 re-checks (observability, hardening, admin UI)
+
+Measured on 2026-12-03 after adding the observability middleware, per-key rate limiting, body size
+limit, and the SDK backoff change. Same laptop and method as above.
+
+| Check | Result |
+| --- | --- |
+| k6 `POST /evaluate` (same script) | 19,833 requests, **396.68 req/s**, p50 54.66 ms, p95 161.32 ms, p99 206.75 ms, max 338.82 ms, **0.00% errors** |
+| Rate limiter under that load | `ff_rate_limited_total` = **0** (500 req/s per key per instance) |
+| All API instances down ~44 s, SDK recovery | Demo `/checkout` answered from last known config (v35) throughout; picked up a flip made after recovery **1.0 s later** (was 22 s with the old 30 s max backoff) |
+| Prometheus | Scraping `api-1`, `api-2`, `api-3`; 30 evaluations through nginx were counted 10 / 10 / 10 |
+| Oversized body (600 KB) | `413`, rejected before parsing |
+
+This throughput run is below the earlier 510-555 req/s runs, and inside the 390-555 req/s
+spread already seen on this machine. Single runs on a shared laptop can't separate the new per-request
+middleware cost from noise; a dedicated benchmark host would be needed to quantify it.
+
 ## Test suite
 
-`pytest -v`: **39 passed** (31 unit + 8 integration) against the live Postgres/Redis containers.
-That is the original 29 unit tests + 8 integration tests, plus 2 new unit tests for the Redis
-circuit breaker and stale-cache invalidation.
+`pytest -v`: **47 passed** (35 unit + 12 integration) against the live Postgres/Redis containers.
+That is the original 29 unit + 8 integration tests, plus tests for the Redis circuit breaker and
+stale-cache invalidation, rate limiting, body limits, metrics, logging, stale flags, and the admin UI route.
 
 Fixes made to get the original suite green:
 - `test_health_endpoint` compared `/health` to exactly `{"status": "ok"}`, but the endpoint has also

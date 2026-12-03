@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature Flag Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical architecture brief a recruiter or engineer can scan in two minutes
+   IDEA a scientific plate: one large labelled system figure, numbered callouts tracing a flag change
+   PICTURE the request/data-flow diagram, with the write-and-push path in carmine badges 1 to 5
+   COLOUR white or night ground, ink, carmine for the live path, prussian blue for data stores
+   TYPE Literata display + Literata text
+   LAYOUT title and measured figures across the top, the figure full width, then bands of detail; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#4a5263,#a3abbb);--line:light-dark(#8c95a5,#5d6678);--rule:light-dark(#e3e6ec,#262b35);--panel:light-dark(#f5f6f9,#171b23);--red:light-dark(#c1121f,#ff5c66);--blue:light-dark(#0b4f8a,#6fb3f0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Literata,Georgia,serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--panel)}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;font-weight:700}
+h2{font-size:clamp(24px,2.6vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance;font-weight:600}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:18px;color:var(--mute)}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px 48px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:18px 24px;border-top:2px solid var(--ink);padding-top:14px}
+.fg b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;font-weight:700;white-space:nowrap}
+.fg span{font-size:14px;color:var(--mute)}
+.fg.hot b{color:var(--red)}
+nav{display:flex;gap:6px 20px;flex-wrap:wrap;margin-top:22px;font-size:15px}
+nav a{color:var(--blue);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--blue) 40%,transparent)}
+.scroll{overflow-x:auto}
+figure{margin:0}
+.dia{display:block;width:100%;min-width:880px;height:auto}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:none}
+.nd{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.db{fill:color-mix(in srgb,var(--blue) 9%,var(--bg));stroke:var(--blue);stroke-width:2}
+.ln{stroke:var(--line);stroke-width:2;fill:none}
+.hl{stroke:var(--red);stroke-width:3;fill:none}
+.t{font:700 17px Literata,Georgia,serif;fill:var(--ink)}
+.s{font:14px Literata,Georgia,serif;fill:var(--mute)}
+.lb{font:600 13px Literata,Georgia,serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px}
+.bd circle{fill:var(--red)}
+.bd text{font:700 14px Literata,Georgia,serif;fill:#fff}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px;list-style:none;padding:0;margin:22px 0 0}
+.steps li{border-top:3px solid var(--red);padding-top:10px;font-size:15px}
+.n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;font-weight:700;font-size:14px;margin-bottom:6px}
+.steps b{display:block}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 48px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:10px 10px 10px 0;vertical-align:top}
+td.ok{color:var(--blue);font-weight:600;white-space:nowrap}
+td.no{color:var(--mute);white-space:nowrap}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;overflow-wrap:anywhere;background:color-mix(in srgb,var(--ink) 6%,transparent);padding:1px 4px;border-radius:4px}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin:16px 0 14px}
+.st{flex:1 1 150px;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:14px}
+.st b{display:block;font-size:15px}
+.st.end{border-color:var(--blue)}
+.ar{align-self:center;color:var(--line);font-size:20px}
+.tbls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tb{border:1.5px solid var(--blue);border-radius:10px;overflow:hidden;background:var(--bg)}
+.tb h3{margin:0;padding:8px 12px;font-size:15px;background:color-mix(in srgb,var(--blue) 12%,var(--bg));color:var(--ink)}
+.tb ul{margin:0;padding:8px 12px 10px;list-style:none;font-size:14px;color:var(--mute)}
+.tb li{padding:2px 0}
+.tb li b{color:var(--ink);font-weight:600}
+.bugs{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:12px}
+.bugs li{border-left:3px solid var(--red);padding:2px 0 2px 14px;font-size:15px}
+.bugs b{display:block}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17em),1fr));gap:18px 32px;margin-top:14px}
+.dec div{font-size:15px}
+.dec b{display:block;font-size:16px}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:900px){.top,.two{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr))}.tbls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tbls{grid-template-columns:minmax(0,1fr)}.ar{transform:rotate(90deg);width:100%;text-align:center}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);font-weight:600;color:var(--ink);text-align:left;flex:none;max-width:45%}}
+</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Feature flag service: one flag change reaches every connected app in about 40&nbsp;ms</h1>
+    <p class="lede">A self-hosted LaunchDarkly-style service in Python. Three FastAPI instances behind nginx, PostgreSQL as the source of truth, Redis for caching and fan-out, an SDK that keeps evaluating flags even when every server is down, and an admin dashboard to change flags live.</p>
+   </div>
+   <div class="figs" aria-label="Measured results">
+    <div class="fg hot"><b>40.0 ms</b><span>median flag propagation, 10 runs</span></div>
+    <div class="fg"><b>554.7/s</b><span><code>POST /evaluate</code> throughput</span></div>
+    <div class="fg"><b>190.6 ms</b><span>p99 latency at 50 users</span></div>
+    <div class="fg"><b>0 errors</b><span>in 27,736 load-test requests</span></div>
+   </div>
+  </div>
+  <nav class="scroll" aria-label="Sections"><a href="#flip">A flag change</a><a href="#reads">Reading flags</a><a href="#eval">Evaluation</a><a href="#data">Data model</a><a href="#fail">Failure handling</a><a href="#why">Design choices</a></nav>
+ </div>
+</header>
+
+<section class="band" id="flip" style="padding-top:0">
+ <div class="wrap">
+  <figure>
+   <div class="scroll">
+    <svg class="dia" viewBox="0 0 1200 600" role="img" aria-label="Clients reach three FastAPI instances through nginx; instances share PostgreSQL and Redis. A flag change is committed to PostgreSQL, published over Redis Pub/Sub to every instance, and pushed to SDKs over SSE.">
+     <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--line)"/></marker>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--red)"/></marker>
+     </defs>
+
+     <!-- clients -->
+     <rect class="nd" x="20" y="60" width="210" height="84" rx="10"/>
+     <text class="t" x="125" y="96" text-anchor="middle">Admin / CI</text>
+     <text class="s" x="125" y="122" text-anchor="middle">admin key</text>
+     <rect class="nd" x="20" y="258" width="210" height="84" rx="10"/>
+     <text class="t" x="125" y="294" text-anchor="middle">Your app + SDK</text>
+     <text class="s" x="125" y="320" text-anchor="middle">evaluates locally</text>
+     <rect class="nd" x="20" y="456" width="210" height="84" rx="10"/>
+     <text class="t" x="125" y="492" text-anchor="middle">Thin client</text>
+     <text class="s" x="125" y="518" text-anchor="middle">no SDK</text>
+
+     <!-- client to nginx -->
+     <polyline class="hl" points="230,102 280,102 280,262 398,262" marker-end="url(#ar)"/>
+     <text class="lb" x="340" y="252" text-anchor="middle">PUT flag</text>
+     <line class="hl" x1="232" y1="300" x2="398" y2="300" marker-start="url(#ar)" marker-end="url(#ar)"/>
+     <text class="lb" x="336" y="290" text-anchor="middle">SSE + poll</text>
+     <polyline class="ln" points="230,498 280,498 280,338 398,338" marker-end="url(#a)"/>
+     <text class="lb" x="340" y="328" text-anchor="middle">POST /evaluate</text>
+
+     <!-- nginx -->
+     <rect class="nd" x="400" y="220" width="170" height="160" rx="10" style="stroke:var(--ink)"/>
+     <text class="t" x="485" y="284" text-anchor="middle">nginx :8080</text>
+     <text class="s" x="485" y="310" text-anchor="middle">round-robin</text>
+     <text class="s" x="485" y="334" text-anchor="middle">runtime DNS</text>
+
+     <!-- nginx fan-out -->
+     <polyline class="ln" points="570,300 605,300"/>
+     <line class="ln" x1="605" y1="108" x2="605" y2="500"/>
+     <line class="ln" x1="605" y1="108" x2="638" y2="108" marker-end="url(#a)"/>
+     <line class="ln" x1="605" y1="304" x2="638" y2="304" marker-end="url(#a)"/>
+     <line class="ln" x1="605" y1="500" x2="638" y2="500" marker-end="url(#a)"/>
+
+     <!-- api instances -->
+     <g>
+      <rect class="nd" x="640" y="56" width="200" height="104" rx="10"/>
+      <text class="t" x="740" y="96" text-anchor="middle">api-1</text>
+      <text class="s" x="740" y="122" text-anchor="middle">FastAPI + memory cache</text>
+      <text class="s" x="740" y="144" text-anchor="middle">SSE hub</text>
+      <rect class="nd" x="640" y="252" width="200" height="104" rx="10"/>
+      <text class="t" x="740" y="292" text-anchor="middle">api-2</text>
+      <text class="s" x="740" y="318" text-anchor="middle">FastAPI + memory cache</text>
+      <text class="s" x="740" y="340" text-anchor="middle">SSE hub</text>
+      <rect class="nd" x="640" y="448" width="200" height="104" rx="10"/>
+      <text class="t" x="740" y="488" text-anchor="middle">api-3</text>
+      <text class="s" x="740" y="514" text-anchor="middle">FastAPI + memory cache</text>
+      <text class="s" x="740" y="536" text-anchor="middle">SSE hub</text>
+     </g>
+
+     <!-- bus to stores -->
+     <line class="ln" x1="840" y1="108" x2="880" y2="108"/>
+     <line class="ln" x1="840" y1="304" x2="880" y2="304"/>
+     <line class="ln" x1="840" y1="500" x2="880" y2="500"/>
+     <line class="ln" x1="880" y1="108" x2="880" y2="500"/>
+     <line class="ln" x1="880" y1="125" x2="958" y2="125" marker-end="url(#a)" marker-start="url(#a)"/>
+     <line class="ln" x1="880" y1="475" x2="958" y2="475" marker-end="url(#a)" marker-start="url(#a)"/>
+     <text class="lb" x="920" y="104" text-anchor="middle">SQL</text>
+     <text class="lb" x="920" y="508" text-anchor="middle">cache, pub/sub</text>
+
+     <!-- stores -->
+     <rect class="db" x="960" y="40" width="220" height="170" rx="12"/>
+     <text class="t" x="1070" y="84" text-anchor="middle">PostgreSQL 16</text>
+     <text class="s" x="1070" y="112" text-anchor="middle">source of truth</text>
+     <text class="s" x="1070" y="136" text-anchor="middle">flags, rules (JSONB)</text>
+     <text class="s" x="1070" y="160" text-anchor="middle">env versions, audit log</text>
+     <rect class="db" x="960" y="390" width="220" height="170" rx="12"/>
+     <text class="t" x="1070" y="434" text-anchor="middle">Redis 7</text>
+     <text class="s" x="1070" y="462" text-anchor="middle">config cache, 300 s TTL</text>
+     <text class="s" x="1070" y="486" text-anchor="middle">Pub/Sub flag_updates:*</text>
+     <text class="s" x="1070" y="510" text-anchor="middle">cleared on reconnect</text>
+
+     <!-- numbered path -->
+     <g class="bd"><circle cx="255" cy="102" r="13"/><text x="255" y="107" text-anchor="middle">1</text></g>
+     <g class="bd"><circle cx="920" cy="125" r="13"/><text x="920" y="130" text-anchor="middle">2</text></g>
+     <g class="bd"><circle cx="920" cy="475" r="13"/><text x="920" y="480" text-anchor="middle">3</text></g>
+     <g class="bd"><circle cx="880" cy="400" r="13"/><text x="880" y="405" text-anchor="middle">4</text></g>
+     <g class="bd"><circle cx="262" cy="300" r="13"/><text x="262" y="305" text-anchor="middle">5</text></g>
+    </svg>
+   </div>
+   <figcaption>Every request enters through nginx. The red path and numbered badges trace one flag change from the admin call to every connected SDK.</figcaption>
+  </figure>
+
+  <h2 style="margin-top:34px">A flag change, start to finish</h2>
+  <ol class="steps">
+   <li><span class="n">1</span><b>Admin writes</b>A <code>PUT</code> arrives through nginx. Any of the three instances can take it.</li>
+   <li><span class="n">2</span><b>Postgres commits</b>Rules are validated, saved, the environment <code>version</code> goes up by one, and an audit row is written, all in one transaction.</li>
+   <li><span class="n">3</span><b>Redis is told</b>The instance refreshes the cached config and publishes the new version on <code>flag_updates:&lt;env&gt;</code>. Its own SSE clients get the change immediately.</li>
+   <li><span class="n">4</span><b>Peers reload</b>The other instances receive the message, reload that environment from Postgres and push it to their SSE clients.</li>
+   <li><span class="n">5</span><b>SDKs apply it</b>Connected apps swap in the new config and evaluate locally. Median 40.0 ms end to end, slowest 48.7 ms.</li>
+  </ol>
+ </div>
+</section>
+
+<section class="band alt" id="reads">
+ <div class="wrap two">
+  <div>
+   <h2>Three ways to read a flag</h2>
+   <p>Most traffic never reaches the server per decision. The SDK downloads the environment's config once, keeps it current over Server-Sent Events, and answers <code>is this flag on for this user?</code> in-process.</p>
+   <p>When the stream drops, the SDK falls back to polling with <code>?version=</code>; an unchanged config costs a <code>304 Not Modified</code> and no body. Retries back off with jitter, capped at 5 s.</p>
+  </div>
+  <div class="scroll">
+   <table class="stack">
+    <thead><tr><th>Path</th><th>How it works</th><th>Works if all servers are down</th></tr></thead>
+    <tbody>
+     <tr><td data-l="Path"><b>SDK, local</b></td><td data-l="How it works">Config pushed over <code>/sdk/stream</code>, evaluated in your process</td><td data-l="All servers down" class="ok">Yes, last known config</td></tr>
+     <tr><td data-l="Path"><b><code>POST /evaluate</code></b></td><td data-l="How it works">Server evaluates per request, for clients without the SDK</td><td data-l="All servers down" class="no">No</td></tr>
+     <tr><td data-l="Path"><b><code>GET /sdk/config</code></b></td><td data-l="How it works">Full config with versioned ETag, for custom clients and polling</td><td data-l="All servers down" class="no">No</td></tr>
+    </tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="eval">
+ <div class="wrap">
+  <h2>Evaluation is the same code on the server and in the SDK</h2>
+  <p>One pure-Python evaluator is shared by <code>POST /evaluate</code> and the SDK, so the two can never disagree. Each flag is checked in a fixed order and the first match wins.</p>
+  <div class="flow" role="list">
+   <div class="st" role="listitem"><b>Flag off?</b>Return the off variation.</div>
+   <div class="ar" aria-hidden="true">&rarr;</div>
+   <div class="st" role="listitem"><b>Individual targets</b>Named users get a fixed variation.</div>
+   <div class="ar" aria-hidden="true">&rarr;</div>
+   <div class="st" role="listitem"><b>Rules, in order</b>Attribute clauses such as <code>city equals Pune</code>, each with an optional % rollout.</div>
+   <div class="ar" aria-hidden="true">&rarr;</div>
+   <div class="st end" role="listitem"><b>Default rule</b>Everyone else.</div>
+  </div>
+  <p>Rollouts are sticky: a user's bucket is <code>SHA-1(flagKey:userKey) mod 100,000</code>, so the same user gets the same answer on every instance and after every restart, and raising a rollout from 10% to 20% keeps everyone who was already in.</p>
+ </div>
+</section>
+
+<section class="band alt" id="data">
+ <div class="wrap">
+  <h2>Data model: six tables, rules stored as JSONB</h2>
+  <p>A flag's variations belong to the project; whether it is on, who is targeted and how it rolls out differ per environment. Keeping rules as ordered JSONB loads a whole environment in two queries.</p>
+  <div class="tbls" style="margin-top:16px">
+   <div class="tb"><h3>projects</h3><ul><li><b>key</b>, name</li><li>owns environments, flags, keys</li></ul></div>
+   <div class="tb"><h3>environments</h3><ul><li><b>key</b> such as dev, staging, prod</li><li><b>version</b>, bumped on every change</li></ul></div>
+   <div class="tb"><h3>api_keys</h3><ul><li><b>role</b>: admin or sdk</li><li>prefix + <b>SHA-256 hash</b> only</li><li>revoked_at</li></ul></div>
+   <div class="tb"><h3>flags</h3><ul><li><b>key</b>, flag_type</li><li>boolean, string, number, json</li><li><b>variations</b> JSONB</li></ul></div>
+   <div class="tb"><h3>flag_environments</h3><ul><li><b>enabled</b>, off_variation</li><li><b>targets, rules, default_rule</b> JSONB</li></ul></div>
+   <div class="tb"><h3>audit_logs</h3><ul><li>before and after state</li><li>written in the same transaction</li></ul></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="fail">
+ <div class="wrap two">
+  <div>
+   <h2>Built to keep answering when parts fail</h2>
+   <div class="scroll">
+    <table class="stack">
+     <thead><tr><th>What fails</th><th>What happens</th><th>Measured</th></tr></thead>
+     <tbody>
+      <tr><td data-l="What fails"><b>One API instance</b></td><td data-l="What happens">nginx drops it from the pool and SDKs reconnect elsewhere</td><td data-l="Measured">320/320 requests OK, max 57 ms</td></tr>
+      <tr><td data-l="What fails"><b>Redis stops</b></td><td data-l="What happens">Instances read from Postgres; health reports degraded</td><td data-l="Measured">79/79 OK, p50 60 ms</td></tr>
+      <tr><td data-l="What fails"><b>Redis returns</b></td><td data-l="What happens">Cache wiped, Pub/Sub resubscribed, missed changes pushed</td><td data-l="Measured">peers caught up in 1.4 s</td></tr>
+      <tr><td data-l="What fails"><b>All API instances</b></td><td data-l="What happens">SDK keeps evaluating from its last config</td><td data-l="Measured">every checkout answered; back in sync 1.0 s after recovery</td></tr>
+     </tbody>
+    </table>
+   </div>
+  </div>
+  <div>
+   <h2>Bugs the failure drills caught</h2>
+   <p>Each was found by breaking the live stack on purpose, fixed, and re-measured.</p>
+   <ul class="bugs">
+    <li><b>60-second stall when an instance died</b>nginx kept sending traffic to the stopped container's old address. Fixed with runtime DNS and a 1 s connect timeout.</li>
+    <li><b>8 to 12 s requests while Redis was down</b>Each request waited on Redis before using Postgres. Fixed with 0.5 s timeouts and a short circuit breaker.</li>
+    <li><b>Stale flags after Redis restarted</b>Redis reloaded its pre-outage snapshot and served old values. Fixed by clearing the cache on every reconnect.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="why">
+ <div class="wrap">
+  <h2>Design choices and why</h2>
+  <div class="dec">
+   <div><b>SSE, not WebSockets</b>Updates only flow server to client. SSE is plain HTTP, proxies cleanly through nginx and resumes with <code>Last-Event-ID</code>.</div>
+   <div><b>Raw SQL with asyncpg</b>Queries stay visible and fast. Migrations run at boot under a Postgres advisory lock so three instances never race.</div>
+   <div><b>Hashed API keys</b>Only a SHA-256 hash is stored. Keys are 32 random bytes, so a slow hash like bcrypt would add cost without adding safety.</div>
+   <div><b>Operable from day one</b>Prometheus metrics per instance, JSON logs with request IDs, a per-key rate limit and a dashboard that shows every change in the audit log.</div>
+   <div><b>Postgres decides, Redis helps</b>Every write commits to Postgres first. If a Redis publish fails, the write still succeeds and peers catch up on reconnect.</div>
+  </div>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap">
+  <p>Python 3.13, FastAPI, asyncpg, PostgreSQL 16, Redis 7, nginx 1.27, Prometheus, Docker Compose, k6, GitHub Actions. 47 automated tests plus an end-to-end CI job on the full stack. Figures measured on 3 December 2026 on one laptop running Docker Desktop, with k6 on the same machine; full numbers and method are in <code>RESULTS.md</code>.</p>
+ </div>
+</footer>
+
+<script>
+{
+const fix=()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while((p=p.previousElementSibling))i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}};
+fix();
+}
+</script>
+</body>
+</html>
