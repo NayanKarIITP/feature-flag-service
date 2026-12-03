@@ -185,13 +185,14 @@ const countTargets=c=>Object.values(c.targets||{}).reduce((n,a)=>n+a.length,0);
 function serving(c){
  if(!c)return'not configured';
  if(!c.enabled)return'Off, serves '+c.off_variation;
+ const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
  const parts=[];
  const d=c.default_rule;
- if(d.rollout)parts.push('Rollout '+d.rollout.filter(s=>s.weight>0).map(s=>s.variation+' '+(s.weight/1000)+'%').join(', '));
- else parts.push((c.rules.length?'Default ':'Everyone gets ')+d.variation);
+ if(d.rollout)parts.push('rollout '+d.rollout.filter(s=>s.weight>0).map(s=>s.variation+' '+(s.weight/1000)+'%').join(', '));
+ else parts.push((c.rules.length?'default ':'everyone gets ')+d.variation);
  if(c.rules.length)parts.unshift(c.rules.length+(c.rules.length>1?' rules':' rule'));
  const t=countTargets(c);if(t)parts.push(t+' targeted');
- return parts.join(', ');
+ return cap(parts.join(', '));
 }
 const cleanCfg=c=>({enabled:c.enabled,off_variation:c.off_variation,targets:c.targets||{},rules:c.rules||[],default_rule:c.default_rule.rollout?{rollout:c.default_rule.rollout}:{variation:c.default_rule.variation}});
 async function saveCfg(flagKey,cfg){
@@ -223,7 +224,7 @@ function renderEditor(){
  const ed=$('#editor');const f=S.flags.find(x=>x.key===S.sel);
  $('#layout').classList.toggle('closed',!f);ed.hidden=!f;if(!f){ed.replaceChildren();return}
  const c=envCfg(f);if(!c){ed.replaceChildren(h('p',{},'No config for this environment.'));return}
- if(!S.draft)S.draft=JSON.parse(JSON.stringify(c));
+ if(!S.draft){S.draft=JSON.parse(JSON.stringify(c));S.draft.rules=S.draft.rules.map(r=>Object.fromEntries(Object.entries(r).filter(([,v])=>v!=null)))}
  const d=S.draft;const vars=f.variations.map(v=>v.key);
  const varOpts=sel=>vars.map(k=>h('option',{value:k,selected:k===sel},k));
  const mode=d.default_rule.rollout?'rollout':'single';
