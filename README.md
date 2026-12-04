@@ -229,3 +229,10 @@ Any host that runs Docker Compose can run the full stack as-is. For a platform l
 Fly.io, run the API container (port 8000) with managed Postgres and Redis, and set `DATABASE_URL`,
 `REDIS_URL`, and a strong `BOOTSTRAP_ADMIN_KEY`. If you put your own proxy in front, disable response
 buffering on `/sdk/stream` so SSE events aren't held back.
+
+## License
+
+Copyright (c) 2026 Nayan Kar. **All rights reserved.** This code is public so it can be reviewed, for
+example by recruiters and interviewers. You may view it and run it locally to evaluate it, but you may
+not copy, modify, reuse, or submit any part of it as your own work without written permission. See
+[LICENSE](LICENSE).

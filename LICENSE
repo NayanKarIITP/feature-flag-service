@@ -1,0 +1,31 @@
+Copyright (c) 2026 Nayan Kar (https://github.com/NayanKarIITP)
+All rights reserved.
+
+This repository and all of its contents (source code, documentation, images,
+and configuration) are the property of the copyright holder. They are made
+publicly visible solely so that others can review the author's work, for
+example as part of a hiring or academic evaluation.
+
+PERMITTED, without asking:
+  - Viewing the source code and documentation on GitHub.
+  - Downloading and running it locally, unmodified, for the sole purpose of
+    evaluating the author's work.
+
+NOT PERMITTED without prior written permission from the copyright holder:
+  - Copying, reproducing, or redistributing this work, in whole or in part.
+  - Modifying it or creating derivative works based on it.
+  - Using it, or any part of it, in another project, product, or service,
+    whether commercial or non-commercial.
+  - Presenting or submitting it, or any part of it, as your own work,
+    including for academic credit, coursework, or a portfolio.
+  - Selling, sublicensing, or publishing it elsewhere.
+
+Forking this repository on GitHub is allowed only to the extent required by
+GitHub's Terms of Service, and grants none of the rights listed above.
+
+To request permission, open an issue at
+https://github.com/NayanKarIITP/feature-flag-service/issues
+
+THIS WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS WORK.
