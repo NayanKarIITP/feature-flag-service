@@ -1,6 +1,6 @@
 # Feature Flag Service
 
-[![CI](https://github.com/Nayan-NYX/feature-flag-service/actions/workflows/ci.yml/badge.svg)](https://github.com/Nayan-NYX/feature-flag-service/actions/workflows/ci.yml)
+[![CI](https://github.com/NayanKarIITP/feature-flag-service/actions/workflows/ci.yml/badge.svg)](https://github.com/NayanKarIITP/feature-flag-service/actions/workflows/ci.yml)
 
 A self-hosted feature flag service in the spirit of LaunchDarkly and Unleash, built with **Python
 (FastAPI + asyncpg)**, **PostgreSQL**, **Redis**, and **nginx**. Flip a flag in the dashboard and every
