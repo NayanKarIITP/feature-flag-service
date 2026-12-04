@@ -32,6 +32,24 @@ nav.tabs{display:flex;gap:4px;padding:0 max(3vw,16px);border-bottom:1px solid va
 nav.tabs button{border:0;background:none;border-bottom:2px solid transparent;border-radius:0;padding:10px 12px}
 nav.tabs button[aria-selected=true]{border-bottom-color:var(--ink);font-weight:600}
 main{padding:16px max(3vw,16px) 40px}
+.logo{width:22px;height:22px;vertical-align:-4px;margin-right:6px;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:16px}
+.stat{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:var(--panel)}
+.stat b{display:block;font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.wide b{font-size:15px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+.edots{display:flex;gap:6px;flex-wrap:wrap}
+.edot{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mute);white-space:nowrap}
+.edot i{width:8px;height:8px;border-radius:50%;background:var(--rule);display:inline-block}
+.edot.on i{background:var(--on)}
+.edot.cur{color:var(--ink);font-weight:600}
+.play{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:20px;align-items:start}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.presets button{min-height:32px;padding:4px 10px;font-size:13px}
+.res td.v{white-space:nowrap}
+.val{display:inline-block;border-radius:10px;padding:1px 9px;font-size:13px;font-weight:600;background:var(--panel);border:1px solid var(--rule)}
+.val.t{color:var(--on);border-color:currentColor}
+@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:20px;align-items:start}
 .layout.closed{grid-template-columns:minmax(0,1fr)}
 .toolbar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
@@ -83,7 +101,7 @@ dialog::backdrop{background:rgb(0 0 0 / .4)}
 <body>
 
 <div id="login" hidden>
- <h1>Feature flags</h1>
+ <h1><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4h11l-3 4 3 4H6z" fill="var(--on)"/></svg>Feature flags</h1>
  <p class="sub">Sign in with an admin API key (<code>ff_adm_…</code>). It is kept in this browser tab only.</p>
  <form id="loginForm">
   <label for="keyInput">Admin key</label>
@@ -94,7 +112,7 @@ dialog::backdrop{background:rgb(0 0 0 / .4)}
 
 <div id="app" hidden>
  <header>
-  <h1>Feature flags</h1>
+  <h1><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4h11l-3 4 3 4H6z" fill="var(--on)"/></svg>Feature flags</h1>
   <select id="projSel" aria-label="Project"></select>
   <div class="seg" id="envSeg" role="group" aria-label="Environment"></div>
   <span class="grow"></span>
@@ -103,6 +121,7 @@ dialog::backdrop{background:rgb(0 0 0 / .4)}
  </header>
  <nav class="tabs" role="tablist">
   <button role="tab" data-tab="flags" aria-selected="true">Flags</button>
+  <button role="tab" data-tab="play">Playground</button>
   <button role="tab" data-tab="audit">Audit log</button>
   <button role="tab" data-tab="cleanup">Cleanup</button>
   <button role="tab" data-tab="setup">Setup</button>
@@ -111,10 +130,27 @@ dialog::backdrop{background:rgb(0 0 0 / .4)}
   <section id="tab-flags">
    <div class="layout closed" id="layout">
     <div>
+     <div class="stats" id="stats"></div>
      <div class="toolbar"><input id="search" type="search" placeholder="Search flags" aria-label="Search flags"><button class="pri" id="newFlag">New flag</button></div>
-     <div class="scroll"><table><thead><tr><th style="width:60px">On</th><th>Flag</th><th>Serving</th><th class="hide-sm">Changed</th></tr></thead><tbody id="flagRows"></tbody></table></div>
+     <div class="scroll"><table><thead><tr><th style="width:60px">On</th><th>Flag</th><th>Serving</th><th class="hide-sm">Environments</th><th class="hide-sm">Changed</th></tr></thead><tbody id="flagRows"></tbody></table></div>
     </div>
     <aside class="panel" id="editor" hidden></aside>
+   </div>
+  </section>
+  <section id="tab-play" hidden>
+   <div class="play">
+    <div class="card">
+     <h3>Who is asking?</h3>
+     <p class="sub" style="margin:0">See exactly what any user gets, and why. Uses the same evaluator as the SDK.</p>
+     <label for="pEnv">Environment</label><select id="pEnv"></select>
+     <label for="pKey">User key</label><input id="pKey" value="asha-pune" autocomplete="off">
+     <label for="pAttrs">Attributes (JSON)</label><textarea id="pAttrs" style="min-height:110px">{"city": "Pune", "plan": "pro"}</textarea>
+     <div class="presets" id="pPresets"></div>
+    </div>
+    <div>
+     <div class="scroll"><table class="res"><thead><tr><th>Flag</th><th>Gets</th><th>Why</th></tr></thead><tbody id="pRows"></tbody></table></div>
+     <p class="sub" id="pNote"></p>
+    </div>
    </div>
   </section>
   <section id="tab-audit" hidden><div class="scroll"><table><thead><tr><th>When</th><th>Change</th><th>Who</th><th>Details</th></tr></thead><tbody id="auditRows"></tbody></table></div></section>
@@ -164,7 +200,7 @@ async function start(){
  await loadProject();
 }
 function renderProjects(){
- const sel=$('#projSel');sel.replaceChildren(...S.projects.map(p=>h('option',{value:p.key,selected:p.key===S.project},p.name+' ('+p.key+')')),h('option',{value:'__new'},'+ New project'));
+ const sel=$('#projSel');sel.replaceChildren(...S.projects.map(p=>h('option',{value:p.key,selected:p.key===S.project},p.name.includes(p.key)?p.name:p.name+' · '+p.key)),h('option',{value:'__new'},'+ New project'));
  if(!S.projects.length)sel.value='__new';
 }
 $('#projSel').onchange=async e=>{if(e.target.value==='__new'){newProjectDialog();e.target.value=S.project||'__new';return}S.project=e.target.value;store.set('ffproj',S.project);S.sel=null;await loadProject()};
@@ -203,10 +239,11 @@ async function saveCfg(flagKey,cfg){
 
 /* ---------- flags table ---------- */
 function renderFlags(){
+ renderStats();
  const q=$('#search').value.trim().toLowerCase();
  const list=S.flags.filter(f=>!q||f.key.includes(q)||f.name.toLowerCase().includes(q));
- if(!S.project||!S.env){$('#flagRows').replaceChildren(h('tr',{},h('td',{colspan:4,class:'empty'},S.project?'Create an environment in Setup to start.':'Create a project to start.')));return}
- if(!list.length){$('#flagRows').replaceChildren(h('tr',{},h('td',{colspan:4,class:'empty'},q?'No flags match.':'No flags yet. Create one with New flag.')));return}
+ if(!S.project||!S.env){$('#flagRows').replaceChildren(h('tr',{},h('td',{colspan:5,class:'empty'},S.project?'Create an environment in Setup to start.':'Create a project to start.')));return}
+ if(!list.length){$('#flagRows').replaceChildren(h('tr',{},h('td',{colspan:5,class:'empty'},q?'No flags match.':'No flags yet. Create one with New flag.')));return}
  $('#flagRows').replaceChildren(...list.map(f=>{
   const c=envCfg(f);
   const sw=h('button',{class:'sw',role:'switch','aria-checked':String(!!(c&&c.enabled)),'aria-label':'Toggle '+f.key+' in '+S.env,onclick:async ev=>{ev.stopPropagation();sw.disabled=true;try{await saveCfg(f.key,{...c,enabled:!c.enabled});toast(`${f.key} ${!c.enabled?'on':'off'} in ${S.env}`);if(S.sel===f.key)S.draft=null;renderFlags();renderEditor()}catch(e){toast(e.message,true)}finally{sw.disabled=false}}});
@@ -214,8 +251,19 @@ function renderFlags(){
    h('td',{},sw),
    h('td',{},h('div',{class:'fk'},f.key),h('div',{class:'sub'},f.name+' · '+f.flag_type)),
    h('td',{},serving(c)),
+   h('td',{class:'hide-sm'},h('div',{class:'edots'},f.environments.map(e=>h('span',{class:'edot'+(e.enabled?' on':'')+(e.environment_key===S.env?' cur':''),title:e.environment_key+': '+serving(e)},h('i'),e.environment_key)))),
    h('td',{class:'when hide-sm'},c?ago(c.updated_at):''));
  }));
+}
+function renderStats(){
+ const box=$('#stats');
+ if(!S.project||!S.env){box.replaceChildren();return}
+ const on=S.flags.filter(f=>(envCfg(f)||{}).enabled).length;
+ let latest=null;
+ for(const f of S.flags)for(const e of f.environments)if(!latest||e.updated_at>latest.at)latest={at:e.updated_at,text:`${f.key} in ${e.environment_key}`};
+ const stat=(n,label,cls)=>h('div',{class:'stat'+(cls?' '+cls:'')},h('b',{},n),h('span',{},label));
+ box.replaceChildren(stat(S.flags.length,S.flags.length===1?'flag':'flags'),stat(on,'on in '+S.env),stat(S.envs.length,'environments'),
+  latest?stat(latest.text,'last changed '+ago(latest.at),'wide'):stat('Nothing yet','last change','wide'));
 }
 $('#search').oninput=renderFlags;
 
@@ -315,7 +363,7 @@ $('#newFlag').onclick=()=>{
 
 /* ---------- other tabs ---------- */
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='tab-'+S.tab);loadTab()});
-async function loadTab(){try{if(S.tab==='audit')await loadAudit();if(S.tab==='cleanup')await loadStale();if(S.tab==='setup')await loadSetup()}catch(e){toast(e.message,true)}}
+async function loadTab(){try{if(S.tab==='play')await loadPlay();if(S.tab==='audit')await loadAudit();if(S.tab==='cleanup')await loadStale();if(S.tab==='setup')await loadSetup()}catch(e){toast(e.message,true)}}
 async function loadAudit(){
  if(!S.project)return;
  const logs=await api('GET',`/projects/${S.project}/audit-logs?limit=100`);
@@ -343,6 +391,32 @@ async function loadSetup(){
   h('div',{class:'actions'},h('button',{class:'pri',onclick:async()=>{if(!keyName.value.trim()){keyName.focus();return}try{const k=await api('POST',`/projects/${S.project}/keys`,{name:keyName.value.trim(),role:'sdk',environment_key:envSel.value});const code=h('code',{},k.raw_key);keyOut.replaceChildren(h('div',{class:'secret'},h('div',{class:'sub'},'Copy this key now; it will not be shown again.'),code,h('div',{class:'actions'},h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(k.raw_key);toast('Copied')}catch{toast('Select the key and copy it manually',true)}}},'Copy'))));keyName.value='';const fresh=await api('GET',`/projects/${S.project}/keys`);keys.splice(0,keys.length,...fresh)}catch(e){toast(e.message,true)}}},'Create SDK key')),keyOut);
  $('#setup').replaceChildren(envCard,keyCard);
 }
+
+/* ---------- playground ---------- */
+const PRESETS=[['Guest in Mumbai','guest-4821',{city:'Mumbai',plan:'free'}],['Asha, Pune pro','asha-pune',{city:'Pune',plan:'pro'}],['Beta tester','beta-tester',{city:'Delhi',plan:'free'}],['Enterprise','ravi-blr',{city:'Bengaluru',plan:'enterprise'}]];
+const why=r=>r==='OFF'?'Flag is off in this environment':r==='TARGET_MATCH'?'User is targeted by name':r.startsWith('RULE_MATCH:')?'Matched rule “'+r.slice(11)+'”':r==='DEFAULT_RULE'?'No target or rule matched: default rule':r;
+let playT;
+async function loadPlay(){
+ const sel=$('#pEnv');const cur=sel.value||S.env;
+ sel.replaceChildren(...S.envs.map(e=>h('option',{value:e.key,selected:e.key===cur},e.key)));
+ $('#pPresets').replaceChildren(...PRESETS.map(([label,key,attrs])=>h('button',{type:'button',onclick:()=>{$('#pKey').value=key;$('#pAttrs').value=JSON.stringify(attrs);runPlay()}},label)));
+ await runPlay();
+}
+async function runPlay(){
+ if(!S.project||!$('#pEnv').value)return;
+ let attrs;
+ try{attrs=JSON.parse($('#pAttrs').value||'{}');if(typeof attrs!=='object'||Array.isArray(attrs)||attrs===null)throw new Error('must be a JSON object');$('#pAttrs').setCustomValidity('')}
+ catch(e){$('#pAttrs').setCustomValidity(e.message);$('#pNote').textContent='Attributes: '+e.message;return}
+ const key=$('#pKey').value.trim();if(!key){$('#pNote').textContent='Enter a user key.';return}
+ try{
+  const r=await api('POST',`/projects/${S.project}/environments/${$('#pEnv').value}/evaluate`,{key,attributes:attrs});
+  const rows=Object.entries(r.flags).sort(([a],[b])=>a.localeCompare(b));
+  $('#pRows').replaceChildren(...(rows.length?rows.map(([k,v])=>h('tr',{},h('td',{class:'fk'},k),h('td',{class:'v'},h('span',{class:'val'+(v.value===true?' t':'')},typeof v.value==='object'&&v.value!==null?v.variation:String(v.value))),h('td',{},why(v.reason),h('div',{class:'sub'},h('code',{},v.reason))))):[h('tr',{},h('td',{colspan:3,class:'empty'},'No flags in this project yet.'))]));
+  $('#pNote').textContent=`Evaluated against ${r.environment_key} config v${r.version}.`;
+ }catch(e){$('#pNote').textContent=e.message}
+}
+for(const id of['#pKey','#pAttrs'])$(id).addEventListener('input',()=>{clearTimeout(playT);playT=setTimeout(runPlay,250)});
+$('#pEnv').addEventListener('change',runPlay);
 
 /* ---------- live refresh ---------- */
 let failures=0;
