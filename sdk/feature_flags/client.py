@@ -2,13 +2,16 @@ import asyncio
 import json
 import logging
 import random
-from typing import Any, Callable
+import time
+from typing import Any, Callable, Literal
 
 import httpx
 
 from feature_flags.evaluator import EvaluationContext, evaluate_flag
 
 logger = logging.getLogger(__name__)
+
+ConnectionState = Literal["starting", "streaming", "polling", "offline"]
 
 
 class FeatureFlagClient:
@@ -45,6 +48,8 @@ class FeatureFlagClient:
         self._flags_by_key: dict[str, dict[str, Any]] = {}
         self._stop_event = asyncio.Event()
         self._sync_task: asyncio.Task[None] | None = None
+        self._state: ConnectionState = "starting"
+        self._last_contact: float | None = None
 
     @property
     def version(self) -> int | None:
@@ -53,6 +58,32 @@ class FeatureFlagClient:
     @property
     def is_initialized(self) -> bool:
         return self._config is not None
+
+    @property
+    def connection_state(self) -> "ConnectionState":
+        """'streaming' (live SSE), 'polling' (SSE down, server reachable),
+        'offline' (server unreachable: serving last known config or code defaults),
+        or 'starting'."""
+        return self._state
+
+    def status(self) -> dict[str, Any]:
+        """Snapshot for dashboards and health endpoints."""
+        return {
+            "state": self._state,
+            "version": self.version,
+            "environment": self._config.get("environment_key") if self._config else None,
+            "initialized": self.is_initialized,
+            "flag_count": len(self._flags_by_key),
+            "seconds_since_contact": (
+                round(time.monotonic() - self._last_contact, 1)
+                if self._last_contact is not None
+                else None
+            ),
+        }
+
+    def _mark_contact(self, state: "ConnectionState") -> None:
+        self._last_contact = time.monotonic()
+        self._state = state
 
     async def __aenter__(self) -> "FeatureFlagClient":
         await self.start()
@@ -101,12 +132,15 @@ class FeatureFlagClient:
                 timeout=self.request_timeout,
             )
             if resp.status_code == 304:
+                self._mark_contact("streaming" if self._state == "streaming" else "polling")
                 return True
             resp.raise_for_status()
             self._apply_config(resp.json())
+            self._mark_contact("streaming" if self._state == "streaming" else "polling")
             return True
         except (httpx.HTTPError, ValueError) as exc:
             logger.warning("FeatureFlagClient poll failed: %s", exc)
+            self._state = "offline"
             return False
 
     async def _listen_sse_once(self) -> None:
@@ -126,12 +160,14 @@ class FeatureFlagClient:
             timeout=timeout,
         ) as resp:
             resp.raise_for_status()
+            self._mark_contact("streaming")
             event_name: str | None = None
             data_lines: list[str] = []
 
             async for line in resp.aiter_lines():
                 if self._stop_event.is_set():
                     return
+                self._mark_contact("streaming")  # data and keepalives both prove liveness
                 if line == "":
                     if event_name == "config" and data_lines:
                         payload = json.loads("\n".join(data_lines))
@@ -156,6 +192,8 @@ class FeatureFlagClient:
                 raise
             except (httpx.HTTPError, ValueError) as exc:
                 logger.warning("FeatureFlagClient SSE disconnected (%s); falling back to polling", exc)
+                if self._state == "streaming":
+                    self._state = "polling"
                 if await self.poll_once():
                     backoff = self.initial_backoff
 
@@ -199,6 +237,19 @@ class FeatureFlagClient:
     ) -> bool:
         val = self.variation(flag_key, user_key, attributes=attributes, default=default)
         return val if isinstance(val, bool) else default
+
+    def explain_all(
+        self,
+        user_key: str,
+        attributes: dict[str, Any] | None = None,
+    ) -> dict[str, dict[str, Any]]:
+        """Like evaluate_all, but with the matched variation and the reason for each flag."""
+        ctx = EvaluationContext(key=user_key, attributes=attributes or {})
+        out: dict[str, dict[str, Any]] = {}
+        for key, flag in self._flags_by_key.items():
+            res = evaluate_flag(flag, ctx)
+            out[key] = {"value": res.value, "variation": res.variation, "reason": res.reason}
+        return out
 
     def evaluate_all(
         self,

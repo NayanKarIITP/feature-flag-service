@@ -127,3 +127,38 @@ async def test_admin_ui_is_served_and_root_redirects(client):
     assert ui.status_code == 200
     assert "text/html" in ui.headers["content-type"]
     assert "<title>Feature Flags Admin</title>" in ui.text
+
+
+async def test_admin_playground_evaluate_explains_any_environment(client):
+    admin_h, sdk_key = await _setup(client, project="play")
+    await client.post("/projects/play/flags", json=_bool_flag("beta"), headers=admin_h)
+    rule = {"id": "pro", "clauses": [{"attribute": "plan", "operator": "equals", "value": "pro"}], "variation": "on"}
+    await client.put(
+        "/projects/play/flags/beta/environments/staging",
+        json=_env_body(True, "off", rules=[rule]),
+        headers=admin_h,
+    )
+
+    resp = await client.post(
+        "/projects/play/environments/staging/evaluate",
+        json={"key": "u1", "attributes": {"plan": "pro"}},
+        headers=admin_h,
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["environment_key"] == "staging"
+    assert body["flags"]["beta"] == {"variation": "on", "value": True, "reason": "RULE_MATCH:pro"}
+
+    # prod is still off for the same user
+    prod = await client.post(
+        "/projects/play/environments/prod/evaluate", json={"key": "u1", "attributes": {"plan": "pro"}}, headers=admin_h
+    )
+    assert prod.json()["flags"]["beta"]["reason"] == "OFF"
+
+    # SDK keys cannot use the admin playground; unknown environments 404
+    assert (
+        await client.post("/projects/play/environments/prod/evaluate", json={"key": "u"}, headers=auth_headers(sdk_key))
+    ).status_code == 403
+    assert (
+        await client.post("/projects/play/environments/nope/evaluate", json={"key": "u"}, headers=admin_h)
+    ).status_code == 404

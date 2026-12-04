@@ -44,6 +44,8 @@ async def test_sdk_serves_code_default_when_server_unreachable_at_startup():
         assert client.is_initialized is False
         assert client.bool_variation("new-checkout", "u-1", default=False) is False
         assert client.variation("missing-flag", "u-1", default="fallback") == "fallback"
+        assert client.connection_state == "offline"
+        assert client.status()["initialized"] is False
     finally:
         await client.close()
 
@@ -96,12 +98,27 @@ async def test_sdk_receives_sse_update_and_retains_last_known_config_on_outage()
         assert client.version == 2
         assert client.bool_variation("new-checkout", "regular-user", default=False) is True
         assert updates == [1, 2]
+        assert client.connection_state == "streaming"
+        assert client.explain_all("beta-user")["new-checkout"] == {
+            "value": True,
+            "variation": "on",
+            "reason": "TARGET_MATCH",
+        }
 
         # Even if the server goes completely down, SDK keeps serving version 2.
         server_down = True
         await asyncio.sleep(0.15)
         assert client.bool_variation("new-checkout", "regular-user", default=False) is True
         assert client.bool_variation("new-checkout", "beta-user", default=False) is True
+        # Once the open stream ends and reconnects fail, the SDK reports offline
+        # while still serving the last known config.
+        for _ in range(40):
+            if client.connection_state == "offline":
+                break
+            await asyncio.sleep(0.02)
+        assert client.connection_state == "offline"
+        assert client.status()["version"] == 2
+        assert client.bool_variation("new-checkout", "regular-user", default=False) is True
     finally:
         await client.close()
 
