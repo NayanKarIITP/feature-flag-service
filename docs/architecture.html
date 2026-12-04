@@ -87,7 +87,7 @@ footer{font-size:14px;color:var(--mute)}
   <div class="top">
    <div>
     <h1>Feature flag service: one flag change reaches every connected app in about 40&nbsp;ms</h1>
-    <p class="lede">A self-hosted LaunchDarkly-style service in Python. Three FastAPI instances behind nginx, PostgreSQL as the source of truth, Redis for caching and fan-out, an SDK that keeps evaluating flags even when every server is down, and an admin dashboard to change flags live.</p>
+    <p class="lede">A self-hosted LaunchDarkly-style service in Python. Three FastAPI instances behind nginx, PostgreSQL as the source of truth, Redis for caching and fan-out, an SDK that keeps evaluating flags even when every server is down, an admin dashboard to change flags live, and a demo store that shows it all working.</p>
    </div>
    <div class="figs" aria-label="Measured results">
     <div class="fg hot"><b>40.0 ms</b><span>median flag propagation, 10 runs</span></div>
@@ -96,7 +96,7 @@ footer{font-size:14px;color:var(--mute)}
     <div class="fg"><b>0 errors</b><span>in 27,736 load-test requests</span></div>
    </div>
   </div>
-  <nav class="scroll" aria-label="Sections"><a href="#flip">A flag change</a><a href="#reads">Reading flags</a><a href="#eval">Evaluation</a><a href="#data">Data model</a><a href="#fail">Failure handling</a><a href="#why">Design choices</a></nav>
+  <nav class="scroll" aria-label="Sections"><a href="#flip">A flag change</a><a href="#reads">Reading flags</a><a href="#eval">Evaluation</a><a href="#data">Data model</a><a href="#fail">Failure handling</a><a href="#why">Design choices</a><a href="#run">Run it</a></nav>
  </div>
 </header>
 
@@ -112,11 +112,11 @@ footer{font-size:14px;color:var(--mute)}
 
      <!-- clients -->
      <rect class="nd" x="20" y="60" width="210" height="84" rx="10"/>
-     <text class="t" x="125" y="96" text-anchor="middle">Admin / CI</text>
-     <text class="s" x="125" y="122" text-anchor="middle">admin key</text>
+     <text class="t" x="125" y="96" text-anchor="middle">Dashboard /ui</text>
+     <text class="s" x="125" y="122" text-anchor="middle">or CI, admin key</text>
      <rect class="nd" x="20" y="258" width="210" height="84" rx="10"/>
      <text class="t" x="125" y="294" text-anchor="middle">Your app + SDK</text>
-     <text class="s" x="125" y="320" text-anchor="middle">evaluates locally</text>
+     <text class="s" x="125" y="320" text-anchor="middle">e.g. demo store :8090</text>
      <rect class="nd" x="20" y="456" width="210" height="84" rx="10"/>
      <text class="t" x="125" y="492" text-anchor="middle">Thin client</text>
      <text class="s" x="125" y="518" text-anchor="middle">no SDK</text>
@@ -225,7 +225,7 @@ footer{font-size:14px;color:var(--mute)}
 <section class="band" id="eval">
  <div class="wrap">
   <h2>Evaluation is the same code on the server and in the SDK</h2>
-  <p>One pure-Python evaluator is shared by <code>POST /evaluate</code> and the SDK, so the two can never disagree. Each flag is checked in a fixed order and the first match wins.</p>
+  <p>One pure-Python evaluator is shared by <code>POST /evaluate</code>, the dashboard's Playground and the SDK, so they can never disagree. Each flag is checked in a fixed order and the first match wins.</p>
   <div class="flow" role="list">
    <div class="st" role="listitem"><b>Flag off?</b>Return the off variation.</div>
    <div class="ar" aria-hidden="true">&rarr;</div>
@@ -295,9 +295,34 @@ footer{font-size:14px;color:var(--mute)}
  </div>
 </section>
 
+<section class="band" id="run">
+ <div class="wrap two">
+  <div>
+   <h2>Run it locally</h2>
+   <p>Requires Docker Desktop. From the project folder:</p>
+   <p><code>docker compose up --build -d</code></p>
+   <p>That starts eight containers and seeds a demo project called <b>demo-shop</b>. Wait about 30 seconds, then open the demo store and the dashboard side by side. Sign in to the dashboard with the button on the login screen, pick <b>Brewline Coffee (demo)</b> and <b>prod</b>, and turn on <code>dark-theme</code>: the store changes within a second.</p>
+   <p>Stop with <code>docker compose down</code>; add <code>-v</code> to delete the data too. If port 5432 is already taken, copy <code>.env.example</code> to <code>.env</code> and set <code>POSTGRES_HOST_PORT=55432</code>.</p>
+  </div>
+  <div class="scroll">
+   <table class="stack">
+    <thead><tr><th>Container</th><th>Role</th><th>Open</th></tr></thead>
+    <tbody>
+     <tr><td data-l="Container"><b>demo</b></td><td data-l="Role">Coffee store built on the SDK, with a live flag panel</td><td data-l="Open"><code>localhost:8090</code></td></tr>
+     <tr><td data-l="Container"><b>nginx</b></td><td data-l="Role">Entry point: dashboard <code>/ui</code>, API docs <code>/docs</code>, <code>/health</code></td><td data-l="Open"><code>localhost:8080</code></td></tr>
+     <tr><td data-l="Container"><b>api-1, api-2, api-3</b></td><td data-l="Role">FastAPI instances, reached only through nginx</td><td data-l="Open">internal</td></tr>
+     <tr><td data-l="Container"><b>postgres</b></td><td data-l="Role">Source of truth</td><td data-l="Open"><code>localhost:5432</code></td></tr>
+     <tr><td data-l="Container"><b>redis</b></td><td data-l="Role">Cache and Pub/Sub</td><td data-l="Open"><code>localhost:6379</code></td></tr>
+     <tr><td data-l="Container"><b>prometheus</b></td><td data-l="Role">Scrapes each instance's metrics</td><td data-l="Open"><code>localhost:9090</code></td></tr>
+    </tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
 <footer class="band">
  <div class="wrap">
-  <p>Python 3.13, FastAPI, asyncpg, PostgreSQL 16, Redis 7, nginx 1.27, Prometheus, Docker Compose, k6, GitHub Actions. 47 automated tests plus an end-to-end CI job on the full stack. Figures measured on 3 December 2026 on one laptop running Docker Desktop, with k6 on the same machine; full numbers and method are in <code>RESULTS.md</code>.</p>
+  <p>Python 3.13, FastAPI, asyncpg, PostgreSQL 16, Redis 7, nginx 1.27, Prometheus, Docker Compose, k6, GitHub Actions. 48 automated tests plus an end-to-end CI job on the full stack and demo store. Figures measured on 3 December 2026 on one laptop running Docker Desktop, with k6 on the same machine; full numbers and method are in <code>RESULTS.md</code>.</p>
  </div>
 </footer>
 
