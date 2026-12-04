@@ -152,7 +152,7 @@ FLAGS: list[dict[str, Any]] = [
 ]
 
 
-def wait_for_api(client: httpx.Client, timeout: float = 300.0) -> None:
+def wait_for_api(client: httpx.Client, timeout: float = 120.0) -> None:
     deadline = time.monotonic() + timeout
     last_error: Exception | None = None
     while time.monotonic() < deadline:
@@ -163,7 +163,7 @@ def wait_for_api(client: httpx.Client, timeout: float = 300.0) -> None:
             last_error = RuntimeError(f"/projects returned {resp.status_code}")
         except httpx.HTTPError as exc:
             last_error = exc
-        time.sleep(2.0)
+        time.sleep(1.0)
     raise RuntimeError(f"Flag API not ready after {timeout:.0f}s: {last_error}")
 
 

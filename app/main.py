@@ -31,17 +31,11 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 async def lifespan(app: FastAPI):
     configure_logging(settings.log_level, settings.log_format, settings.instance_id)
     pool = await create_pool(settings.database_url)
-    # REDIS_URL empty, "none" or "disabled" runs a single instance without Redis
-    # (no cross-instance fan-out, so only for one-instance deployments).
-    redis = (
-        Redis.from_url(
-            settings.redis_url,
-            decode_responses=True,
-            socket_connect_timeout=settings.redis_socket_timeout_seconds,
-            socket_timeout=settings.redis_socket_timeout_seconds,
-        )
-        if settings.redis_url.strip().lower() not in {"", "none", "disabled"}
-        else None
+    redis = Redis.from_url(
+        settings.redis_url,
+        decode_responses=True,
+        socket_connect_timeout=settings.redis_socket_timeout_seconds,
+        socket_timeout=settings.redis_socket_timeout_seconds,
     )
     store = ConfigStore(
         pool=pool,
@@ -71,8 +65,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         await pubsub.stop()
-        if redis is not None:
-            await redis.aclose()
+        await redis.aclose()
         await pool.close()
 
 

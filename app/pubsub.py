@@ -76,12 +76,7 @@ class PubSubManager:
         self._task: asyncio.Task[None] | None = None
 
     def start(self) -> None:
-        if self.redis is None:
-            # Single-instance mode: this process makes every change and refreshes the
-            # memory cache itself, so the cache can't go stale.
-            self.store.enable_memory_cache()
-            return
-        if self._task is not None:
+        if self.redis is None or self._task is not None:
             return
         self._stop_event.clear()
         # Don't trust the Redis config cache until the first subscribe has

@@ -6,10 +6,9 @@ stop every API instance and it keeps working from the last known config.
 
 Environment:
     FLAG_SERVER_URL   flag service base URL (default http://localhost:8080)
-    FLAG_SERVER_HOST  alternative: public hostname only, served over https (used on Render)
     FLAG_SDK_KEY      SDK key; if empty, the app seeds the demo project itself
     FLAG_ADMIN_KEY    admin key used only for that self-seeding
-    DASHBOARD_URL     link shown in the page (default <FLAG_SERVER_URL>/ui/)
+    DASHBOARD_URL     link shown in the page (default http://localhost:8080/ui/)
 """
 
 import asyncio
@@ -22,13 +21,10 @@ from fastapi.responses import FileResponse
 
 from feature_flags import FeatureFlagClient
 
-# On Render the API's public hostname arrives as FLAG_SERVER_HOST (no scheme).
-_FLAG_SERVER_HOST = os.getenv("FLAG_SERVER_HOST", "")
-_DEFAULT_SERVER = f"https://{_FLAG_SERVER_HOST}" if _FLAG_SERVER_HOST else "http://localhost:8080"
-FLAG_SERVER_URL = os.getenv("FLAG_SERVER_URL", _DEFAULT_SERVER).rstrip("/")
+FLAG_SERVER_URL = os.getenv("FLAG_SERVER_URL", "http://localhost:8080")
 SDK_KEY = os.getenv("FLAG_SDK_KEY", "")
 ADMIN_KEY = os.getenv("FLAG_ADMIN_KEY", "ff_adm_dev_bootstrap_key_change_me")
-DASHBOARD_URL = os.getenv("DASHBOARD_URL", f"{FLAG_SERVER_URL}/ui/")
+DASHBOARD_URL = os.getenv("DASHBOARD_URL", "http://localhost:8080/ui/")
 STATIC = Path(__file__).resolve().parent / "static"
 
 
