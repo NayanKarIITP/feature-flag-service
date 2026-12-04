@@ -162,3 +162,13 @@ def test_parse_client_version():
     assert _parse_client_version(None, '"7"') == 7
     assert _parse_client_version(None, 'W/"12"') == 12
     assert _parse_client_version(None, "invalid") is None
+
+
+def test_no_redis_single_instance_mode_uses_memory_cache():
+    from app.pubsub import PubSubManager, StreamHub
+
+    store = ConfigStore(pool=None, redis=None, cache_ttl_seconds=300)
+    manager = PubSubManager(redis=None, store=store, hub=StreamHub())
+    manager.start()
+    assert store.memory_cache_enabled
+    assert manager._task is None

@@ -1,10 +1,12 @@
-# Render Blueprint: deploys the flag API, the demo store, Postgres and Redis (Key Value).
+# Render Blueprint: deploys the flag API, the demo store and Postgres.
 # Deploy: https://render.com/deploy?repo=https://github.com/NayanKarIITP/feature-flag-service
 #
 # Free-plan notes: web services sleep after 15 minutes without traffic (first request
 # then takes about a minute); the free Postgres database expires after 30 days, so for
 # a long-lived deployment point DATABASE_URL at another Postgres (for example Neon).
-# Locally the stack runs 3 API instances behind nginx; here a single instance is used.
+# Locally the stack runs 3 API instances behind nginx with Redis for cache and fan-out.
+# Here one instance runs with REDIS_URL=disabled (Render allows only one free Key Value
+# per account). To use Redis, set REDIS_URL to a redis:// or rediss:// URL.
 
 services:
   - type: web
@@ -23,10 +25,7 @@ services:
           name: feature-flags-db
           property: connectionString
       - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: feature-flags-cache
-          property: connectionString
+        value: disabled
       - key: BOOTSTRAP_ADMIN_KEY
         generateValue: true
 
@@ -51,12 +50,6 @@ services:
           name: feature-flags-api
           envVarKey: BOOTSTRAP_ADMIN_KEY
 
-  - type: keyvalue
-    name: feature-flags-cache
-    plan: free
-    region: singapore
-    maxmemoryPolicy: allkeys-lru
-    ipAllowList: []
 
 databases:
   - name: feature-flags-db

@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     database_url: str = "postgresql://flags:flags_dev_password@localhost:5432/flags"
+    # "" / "none" / "disabled" = single-instance mode without Redis (one instance only).
     redis_url: str = "redis://localhost:6379/0"
     cache_ttl_seconds: int = 300
     # Fail fast when Redis is unreachable so requests degrade to Postgres quickly.

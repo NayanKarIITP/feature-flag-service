@@ -28,7 +28,7 @@ Measured on a laptop running Docker Desktop, with k6 on the same machine. Method
 | One API instance killed | 320/320 requests OK through nginx, max 57 ms |
 | Redis stopped | Every request still served from Postgres, p50 60 ms |
 | All API instances stopped | SDK keeps answering from its last config; back in sync 1.0 s after recovery |
-| Tests | 48 (unit + integration against real Postgres/Redis) in CI, plus an end-to-end job on the full stack and demo |
+| Tests | 49 (unit + integration against real Postgres/Redis) in CI, plus an end-to-end job on the full stack and demo |
 
 **Bugs found by breaking the live stack on purpose** (all fixed, with before/after numbers in [RESULTS.md](RESULTS.md)):
 
@@ -196,7 +196,7 @@ Environment variables (see [app/config.py](app/config.py)):
 | Variable | Default | |
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql://flags:...@localhost:5432/flags` | |
-| `REDIS_URL` | `redis://localhost:6379/0` | |
+| `REDIS_URL` | `redis://localhost:6379/0` | `disabled` runs a single instance without Redis |
 | `BOOTSTRAP_ADMIN_KEY` | unset | Registered on startup. **Use a strong random value outside local dev** |
 | `INSTANCE_ID` | `api-local` | Shown in `/health` and logs |
 | `CACHE_TTL_SECONDS` | `300` | Redis config cache TTL |
@@ -227,14 +227,15 @@ docs/               architecture page, screenshots
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/NayanKarIITP/feature-flag-service)
 
-[render.yaml](render.yaml) is a Render Blueprint that creates the flag API, the demo store, Postgres and
-Redis (Key Value) on the free plan. The API gets a random `BOOTSTRAP_ADMIN_KEY` (find it under the API
+[render.yaml](render.yaml) is a Render Blueprint that creates the flag API, the demo store and Postgres on
+the free plan. The API gets a random `BOOTSTRAP_ADMIN_KEY` (find it under the API
 service's **Environment** tab) and the demo store seeds itself with it. On the free plan:
 
 - services sleep after 15 minutes without traffic, so the first visit takes about a minute;
 - the free Postgres database expires after 30 days. For a long-lived deployment, set `DATABASE_URL` to
   another Postgres (for example a free Neon database);
-- it runs one API instance. The 3-instance + nginx setup is what `docker compose` runs locally.
+- it runs one API instance without Redis (`REDIS_URL=disabled`), since Render allows one free Key Value
+  per account. The 3-instance + nginx + Redis setup is what `docker compose` runs locally.
 
 Any host that runs Docker Compose can run the full stack as-is. If you put your own proxy in front,
 disable response buffering on `/sdk/stream` so SSE events aren't held back.
