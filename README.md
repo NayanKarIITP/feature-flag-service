@@ -7,7 +7,15 @@ A self-hosted feature flag service in the spirit of LaunchDarkly and Unleash, bu
 connected app has the change in about 40 ms. If every server goes down, apps keep evaluating flags
 from their last known config.
 
-![Admin dashboard: flags with on/off switches, and an editor with a 25% rollout and targeted users](docs/images/admin-ui.png)
+**Try it in two minutes:** `docker compose up --build -d`, then open the demo store at
+http://localhost:8090 and the dashboard at http://localhost:8080/ui/. Flip a flag in one window and watch
+the other change.
+
+![Demo storefront: a coffee shop whose banner, checkout, payment button and recommendations are each controlled by a flag, with a panel showing every flag's value and the rule that produced it](docs/images/storefront.png)
+
+| Admin dashboard | Playground: "what does this user get, and why?" |
+| --- | --- |
+| ![Flags list with switches, per-environment status, and an editor showing a 20% rollout, a targeted user and a rule](docs/images/admin-ui.png) | ![Playground evaluating every flag for a Pune pro-plan user, with the matching rule for each](docs/images/playground.png) |
 
 ## Highlights
 
@@ -20,7 +28,7 @@ Measured on a laptop running Docker Desktop, with k6 on the same machine. Method
 | One API instance killed | 320/320 requests OK through nginx, max 57 ms |
 | Redis stopped | Every request still served from Postgres, p50 60 ms |
 | All API instances stopped | SDK keeps answering from its last config; back in sync 1.0 s after recovery |
-| Tests | 47 (unit + integration against real Postgres/Redis) in CI, plus an end-to-end job on the full stack |
+| Tests | 48 (unit + integration against real Postgres/Redis) in CI, plus an end-to-end job on the full stack and demo |
 
 **Bugs found by breaking the live stack on purpose** (all fixed, with before/after numbers in [RESULTS.md](RESULTS.md)):
 
@@ -63,7 +71,9 @@ the trade-offs behind each choice are in [DESIGN.md](DESIGN.md).
 - **Sticky percentage rollouts**: `SHA-1(flagKey:userKey) mod 100,000`. The same user gets the same answer on every instance and after restarts, and raising 10% → 20% keeps everyone who was already in.
 - **Real-time updates**: SSE with `Last-Event-ID` resume, and a polling fallback that returns `304 Not Modified` when nothing changed.
 - **Python SDK**: local evaluation with the same evaluator code as the server, reconnect with jittered backoff (max 5 s), and code defaults if it never connected.
-- **Admin dashboard** at `/ui`: toggle flags, edit rollouts, targets and rules, create flags, projects, environments and SDK keys, browse the audit log, and find stale flags. It updates live when someone else makes a change.
+- **Admin dashboard** at `/ui`: toggle flags, edit rollouts, targets and rules, see each flag's state across environments, create flags, projects, environments and SDK keys, browse the audit log, and find stale flags. It updates live when someone else makes a change.
+- **Playground**: enter any user key and attributes and see what every flag returns and which rule decided it (`POST /projects/{p}/environments/{e}/evaluate`, admin only).
+- **Demo storefront** (`demo/`): a small coffee shop built on the SDK, seeded automatically, with presets for different shoppers and a live view of the SDK's connection state. Useful for showing the system, and as a reference integration.
 - **Audit log**: before/after state of every change, written in the same transaction as the change.
 - **Stale flag cleanup**: `GET /projects/{key}/flags/stale?days=30` finds flags nobody has touched, and says which are safe to hard-code and delete.
 - **Observability**: Prometheus metrics (latency by route, evaluations by reason, SSE clients, Redis fallbacks, Pub/Sub state, rate-limit rejections), JSON logs tagged with instance and request ID, and an `X-Request-ID` on every response.
@@ -71,26 +81,40 @@ the trade-offs behind each choice are in [DESIGN.md](DESIGN.md).
 
 ## Quick start
 
-Requires Docker.
+Requires Docker (Docker Desktop on Windows/macOS). One command boots Postgres, Redis, three API
+instances, nginx, Prometheus and the demo store, and seeds the demo project:
 
 ```bash
 docker compose up --build -d
 ```
 
-> If PostgreSQL is already installed on your machine and using port 5432, publish the container on
-> another port: `POSTGRES_HOST_PORT=55432 docker compose up --build -d` (PowerShell:
-> `$env:POSTGRES_HOST_PORT="55432"` first).
+> **Port already in use?** Copy `.env.example` to `.env` and change the port there, e.g.
+> `POSTGRES_HOST_PORT=55432` if PostgreSQL is already installed locally. Compose reads `.env` automatically.
 
 Then open:
 
 | URL | What |
 | --- | --- |
-| http://localhost:8080/ui/ | Admin dashboard. Sign in with the dev key `ff_adm_dev_bootstrap_key_change_me` (there's a button for it on localhost) |
+| http://localhost:8090 | **Demo store.** Switch shoppers, then change flags in the dashboard and watch the page update |
+| http://localhost:8080/ui/ | Admin dashboard. Sign in with the dev key `ff_adm_dev_bootstrap_key_change_me` (there's a button for it on localhost), then pick the **Brewline Coffee (demo)** project |
 | http://localhost:8080/docs | Interactive API docs |
 | http://localhost:8080/health | Shows which of the 3 instances answered; refresh to see round-robin |
 | http://localhost:9090 | Prometheus, e.g. query `sum by (instance) (rate(ff_http_requests_total[1m]))` |
 
-Seed a sample flag and measure live propagation (this prints an SDK key):
+### A 2-minute tour
+
+1. In the dashboard, choose project **demo-shop** and environment **prod**.
+2. Turn on **dark-theme**. The store goes dark within a second.
+3. In the store, pick **Asha (Pune, pro)**: she gets the one-page checkout from the `pune-pilot` rule,
+   free shipping from `pro-members`, and the one-tap button from `paid-plans`. The side panel says why.
+4. Open **Playground** in the dashboard and try any user and attributes.
+5. Run `docker compose stop api-1 api-2 api-3`. The store says the service is unreachable but keeps
+   working from its last config. `docker compose start api-1 api-2 api-3` and it's live again.
+6. **Audit log** shows every change you made, with before/after.
+
+To stop everything: `docker compose down` (add `-v` to also delete the data).
+
+Seed a separate sample flag and measure live propagation (this prints an SDK key):
 
 ```bash
 pip install httpx
@@ -112,11 +136,15 @@ if client.bool_variation("new-checkout-page", user_key="user-42",
 await client.close()
 ```
 
-There's a runnable example in [demo/app.py](demo/app.py):
+`client.status()` reports the connection state (`streaming`, `polling` or `offline`) and config version,
+and `client.explain_all(user_key, attributes)` returns every flag's value with the reason, which is what
+the demo store's side panel shows. The store in [demo/app.py](demo/app.py) is a complete example; to run it
+outside Docker:
 
 ```bash
-FLAG_SERVER_URL=http://localhost:8080 FLAG_SDK_KEY=ff_sdk_... uvicorn demo.app:app --port 8090
-# http://localhost:8090/checkout?user_id=user-42&city=Pune
+pip install -e ./sdk fastapi uvicorn httpx
+uvicorn demo.app:app --port 8091    # seeds demo-shop with the dev admin key and gets its own SDK key
+# or point it at an existing key: FLAG_SDK_KEY=ff_sdk_... uvicorn demo.app:app --port 8091
 ```
 
 Clients without the SDK can call the server instead:
@@ -140,12 +168,12 @@ pytest -v                                            # unit + integration
 ```
 
 Integration tests **truncate the database and flush Redis**, including the dev admin key. If the full
-stack is running, restart the APIs (`docker compose restart api-1 api-2 api-3`) to re-register the key,
-then reseed. Set `TEST_DATABASE_URL` / `TEST_REDIS_URL` if your services aren't on the default ports.
+stack is running, restart the APIs and the demo afterwards (`docker compose restart api-1 api-2 api-3 demo`)
+to re-register the key and reseed. Set `TEST_DATABASE_URL` / `TEST_REDIS_URL` if your services aren't on the default ports.
 
 [CI](.github/workflows/ci.yml) runs the full suite against Postgres and Redis service containers. It
-then boots the whole 3-instance stack, checks load balancing and propagation time, stops an
-instance, and confirms requests keep succeeding.
+then boots the whole 3-instance stack, checks load balancing and propagation time, checks the demo
+store seeded itself and is streaming, stops an instance, and confirms requests keep succeeding.
 
 ## Load and failure testing
 
@@ -191,7 +219,7 @@ sdk/feature_flags/  Python SDK and the shared evaluator
 migrations/         SQL migrations, applied at startup under an advisory lock
 nginx/ prometheus/  load balancer and metrics config
 load/               seed + propagation benchmark, k6 script
-demo/               example app using the SDK
+demo/               demo store (FastAPI + SDK), its seed script, and static page
 docs/               architecture page, screenshots
 ```
 

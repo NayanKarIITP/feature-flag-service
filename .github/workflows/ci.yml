@@ -57,7 +57,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Boot postgres, redis, api-1..3, nginx, prometheus
+      - name: Boot postgres, redis, api-1..3, nginx, prometheus, demo storefront
         run: docker compose up --build -d
       - name: Wait until all three instances answer through nginx
         run: |
@@ -73,6 +73,14 @@ jobs:
           python load/seed_and_benchmark.py --base-url http://localhost:8080 | tee seed.txt
           ms=$(grep SSE_PROPAGATION_MS seed.txt | cut -d= -f2)
           python -c "import sys; ms=float('$ms'); print(f'propagation {ms} ms'); sys.exit(0 if ms < 1000 else 1)"
+      - name: Demo storefront seeds itself and streams flags
+        run: |
+          for i in $(seq 1 60); do
+            state=$(curl -sf http://localhost:8090/api/state?user_id=asha-pune\&city=Pune\&plan=pro) && \
+              echo "$state" | python -c "import sys,json; s=json.load(sys.stdin); assert s['sdk']['state']=='streaming', s['sdk']; assert s['flags']['new-checkout-page']['reason']=='RULE_MATCH:pune-pilot', s['flags']; print('storefront ok:', s['sdk'])" && exit 0
+            sleep 2
+          done
+          docker compose logs demo --tail 50; exit 1
       - name: Admin UI, metrics, and failover smoke checks
         run: |
           curl -sf http://localhost:8080/ui/ | grep -q "<title>Feature Flags Admin</title>"
