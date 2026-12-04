@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir ./sdk .
 
 COPY app ./app
 COPY migrations ./migrations
+COPY demo ./demo
 
 EXPOSE 8000
 

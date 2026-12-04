@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brewline Flag Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  product demo: a real-looking shop on the left, the machinery on the right
+   IDEA   a coffee roaster's checkout page, each part wired to one feature flag
+   PICTURE the storefront itself; blocks pulse when the flag behind them changes
+   COLOUR espresso ink, white, coffee-cherry red accent; panel in roast-dark
+   TYPE   Archivo 800 for the brand + Inter
+   LAYOUT shop 60% | panel 40% on laptops; stacked shop then panel on phones */
+:root{--ink:#21150f;--mute:#6b5a50;--line:#eadfd6;--bg:#ffffff;--soft:#faf6f2;--cherry:#c8102e;--leaf:#1f7a4d;--panel:#17110d;--pink:#f4c7cf}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:#efe9e4}
+.page{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);min-height:100vh}
+/* ---------- shop ---------- */
+.shop{--s-bg:var(--bg);--s-ink:var(--ink);--s-mute:var(--mute);--s-line:var(--line);--s-soft:var(--soft);background:var(--s-bg);color:var(--s-ink);transition:background .4s,color .4s}
+.shop.dark{--s-bg:#16100c;--s-ink:#f4ebe3;--s-mute:#bba99c;--s-line:#33261e;--s-soft:#211812}
+.shop a{color:inherit}
+.top{display:flex;align-items:center;gap:22px;padding:18px clamp(16px,4vw,40px);border-bottom:1px solid var(--s-line);flex-wrap:wrap}
+.brand{font:800 22px/1 Archivo,sans-serif;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.brand svg{width:26px;height:26px}
+.nav{display:flex;gap:18px;color:var(--s-mute);font-size:14px;flex-wrap:wrap}
+.cart{margin-left:auto;font-weight:600;font-size:14px}
+.banner{margin:0;border-radius:0;padding:12px clamp(16px,4vw,40px);font-weight:600;display:flex;gap:10px;align-items:center}
+.banner.festive{background:var(--cherry);color:#fff}
+.banner.info{background:var(--leaf);color:#fff}
+.wrap{padding:26px clamp(16px,4vw,40px) 40px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px}
+h1{font:800 clamp(28px,3.4vw,38px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 16px}
+h2{font:700 18px/1.2 Archivo,sans-serif;margin:0 0 12px}
+.item{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--s-line)}
+.thumb{width:76px;height:76px;border-radius:12px;background:var(--s-soft);display:grid;place-items:center}
+.thumb svg{width:54px;height:54px}
+.iname{font-weight:600}
+.isub{color:var(--s-mute);font-size:13px}
+.price{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sum{background:var(--s-soft);border-radius:16px;padding:18px;align-self:start}
+.row{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-variant-numeric:tabular-nums}
+.row.total{font-weight:700;font-size:18px;border-top:1px solid var(--s-line);margin-top:8px;padding-top:12px}
+.free{color:var(--leaf);font-weight:600}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px 16px;font:600 15px Inter,sans-serif;cursor:pointer;margin-top:12px;text-align:center}
+.btn.main{background:var(--s-ink);color:var(--s-bg)}
+.btn.tap{background:var(--cherry);color:#fff}
+.btn.ghost{background:transparent;border:1.5px solid var(--s-line);color:var(--s-ink)}
+.steps{display:flex;gap:8px;margin:18px 0 6px;font-size:13px;flex-wrap:wrap}
+.step{padding:6px 12px;border-radius:20px;border:1px solid var(--s-line);color:var(--s-mute)}
+.step.done{background:var(--s-ink);color:var(--s-bg);border-color:var(--s-ink)}
+.one{margin-top:18px;border:1px solid var(--s-line);border-radius:16px;padding:16px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.f{border:1px solid var(--s-line);border-radius:10px;padding:8px 10px;font-size:13px}
+.f span{display:block;color:var(--s-mute);font-size:12px}
+.f.wide{grid-column:1/-1}
+.recs{grid-column:1/-1;margin-top:8px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{border:1px solid var(--s-line);border-radius:14px;padding:12px}
+.card .thumb{width:100%;height:96px;margin-bottom:8px}
+[data-flag]{border-radius:14px;transition:box-shadow .2s}
+.flash{animation:flash 1.4s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 4px var(--cherry)}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}.shop{transition:none}}
+.foot{padding:0 clamp(16px,4vw,40px) 24px;color:var(--s-mute);font-size:12px}
+/* ---------- panel ---------- */
+.panel{background:var(--panel);color:#f4ebe3;padding:24px clamp(16px,3vw,32px) 32px;position:sticky;top:0;height:100vh;overflow:auto}
+.panel h2{color:#fff;font-size:20px}
+.lead{color:#c9b9ad;font-size:14px;margin:0 0 18px}
+.status{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#231a14;margin-bottom:20px}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none;background:#999}
+.status.streaming .dot{background:#3fcf8e;box-shadow:0 0 0 4px rgb(63 207 142 / .2)}
+.status.polling .dot{background:#f5b041}
+.status.offline .dot,.status.down .dot{background:#ff5c66}
+.status b{display:block}
+.status small{color:#c9b9ad}
+.lbl{font-size:12px;color:#c9b9ad;margin:0 0 8px;font-weight:600}
+.users{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.user{text-align:left;background:#231a14;border:1.5px solid #3a2c23;color:inherit;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;min-height:44px}
+.user[aria-pressed=true]{border-color:var(--pink);background:#2e221a}
+.user b{display:block;font-size:14px}
+.user span{font-size:12px;color:#c9b9ad}
+.user:focus-visible,.btn:focus-visible,a:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:10px 6px;border-top:1px solid #33261e;vertical-align:top}
+td.k{font-weight:600;color:#fff;white-space:nowrap}
+td.v{white-space:nowrap}
+.pill{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;font-weight:600;background:#33261e;color:#f4ebe3}
+.pill.on{background:#1f5f43;color:#c8f5dd}
+.pill.off{background:#3a2c23;color:#c9b9ad}
+.why{color:#c9b9ad;font-size:13px}
+.panel a.dash{display:block;text-align:center;margin-top:20px;background:var(--pink);color:var(--panel);border-radius:12px;padding:12px;font-weight:700;text-decoration:none}
+.tips{margin-top:20px;font-size:13px;color:#c9b9ad;padding-left:18px}
+.tips li{margin:6px 0}
+.tips code{color:#fff;font-size:12px}
+@media(max-width:980px){.page{grid-template-columns:minmax(0,1fr)}.panel{position:static;height:auto}.wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cards .card:nth-child(3){display:none}.fields{grid-template-columns:minmax(0,1fr)}.nav{display:none}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<main class="shop" id="shop">
+ <header class="top">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="10" ry="14" transform="rotate(30 16 16)" fill="#7a3e1d"/><path d="M10 7c6 4 6 14 12 18" stroke="#21150f" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Brewline</div>
+  <nav class="nav" aria-label="Shop"><a>Beans</a><a>Brewing gear</a><a>Subscriptions</a></nav>
+  <div class="cart">Cart (2)</div>
+ </header>
+ <p class="banner" data-flag="checkout-banner" id="banner" hidden></p>
+
+ <div class="wrap">
+  <section>
+   <h1>Your cart</h1>
+   <div class="item"><div class="thumb"><svg viewBox="0 0 60 60" aria-hidden="true"><use href="#bag" fill="#7a3e1d"/></svg></div><div><div class="iname">Ethiopia Yirgacheffe</div><div class="isub">250 g, whole bean, light roast</div></div><div class="price">₹649</div></div>
+   <div class="item"><div class="thumb"><svg viewBox="0 0 60 60" aria-hidden="true"><use href="#dripper"/></svg></div><div><div class="iname">Ceramic pour-over dripper</div><div class="isub">Size 02, white</div></div><div class="price">₹1,199</div></div>
+   <div data-flag="new-checkout-page" id="checkout"></div>
+  </section>
+
+  <aside class="sum" aria-label="Order summary">
+   <h2>Order summary</h2>
+   <div class="row"><span>Subtotal</span><span>₹1,848</span></div>
+   <div class="row"><span>Shipping</span><span id="ship">₹99</span></div>
+   <div class="row total"><span>Total</span><span id="total">₹1,947</span></div>
+   <div data-flag="one-tap-pay" id="tap"></div>
+   <button class="btn ghost" type="button">Apply a coupon</button>
+  </aside>
+
+  <section class="recs" data-flag="recommendations" id="recs"></section>
+ </div>
+ <p class="foot">Brewline is a demo store with sample products. Nothing here is for sale.</p>
+</main>
+
+<aside class="panel" aria-label="Behind the scenes">
+ <h2>Behind the scenes</h2>
+ <p class="lead">Every highlighted part of this page is controlled by a feature flag, evaluated locally by the Python SDK. Change a flag in the dashboard and watch it update.</p>
+ <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><div><b>Connecting…</b><small>Waiting for the SDK</small></div></div>
+ <p class="lbl">Shopping as</p>
+ <div class="users" id="users"></div>
+ <p class="lbl">Flags for this user</p>
+ <table><tbody id="flags"><tr><td class="why">Loading…</td></tr></tbody></table>
+ <a class="dash" id="dash" href="http://localhost:8080/ui/" target="_blank" rel="noopener">Open the flag dashboard</a>
+ <ul class="tips">
+  <li>In the dashboard, pick project <code>demo-shop</code> and environment <code>prod</code>.</li>
+  <li>Turn on <code>dark-theme</code>, or change <code>checkout-banner</code>'s default to <code>free-shipping</code>.</li>
+  <li>Switch shopper: Asha in Pune matches the <code>pune-pilot</code> rule and gets the one-page checkout.</li>
+  <li>Stop the servers (<code>docker compose stop api-1 api-2 api-3</code>). This page keeps working from its last known flags.</li>
+ </ul>
+</aside>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <g id="bag"><path d="M16 12h28l4 40H12z"/><path d="M16 12l4-6h20l4 6" fill="#5a2c13"/><rect x="20" y="26" width="20" height="14" rx="3" fill="#f4ebe3"/><ellipse cx="30" cy="33" rx="4" ry="5" fill="#7a3e1d"/></g>
+  <g id="dripper"><path d="M14 16h32l-10 18H24z" fill="#e9e2dc" stroke="#21150f" stroke-width="2"/><rect x="22" y="34" width="16" height="4" fill="#21150f"/><path d="M18 40h24v10a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4z" fill="#7a3e1d"/></g>
+  <g id="kettle" style="color:#8a8f98"><path fill="currentColor" d="M16 26h26v20a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z" /><path d="M42 32l10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><rect fill="currentColor" x="24" y="20" width="10" height="6" rx="2" /></g>
+ </defs>
+</svg>
+
+<script>
+{
+const USERS=[
+ {key:'guest-4821',name:'Guest shopper',city:'Mumbai',plan:'free'},
+ {key:'asha-pune',name:'Asha',city:'Pune',plan:'pro'},
+ {key:'beta-tester',name:'Beta tester',city:'Delhi',plan:'free'},
+ {key:'ravi-blr',name:'Ravi',city:'Bengaluru',plan:'enterprise'},
+];
+const PRODUCTS={
+ bestsellers:[['Monsoon Malabar','₹549','bag','#5a2c13'],['House espresso blend','₹599','bag','#7a3e1d'],['Gooseneck kettle','₹2,499','kettle']],
+ personalized:[['Kenya AA, light roast','₹699','bag','#9c5a2e'],['Paper filters, size 02','₹249','dripper'],['Colombia decaf','₹629','bag','#3f2414']],
+};
+const PINS={Mumbai:'400050',Pune:'411001',Delhi:'110016',Bengaluru:'560038'};
+const REASONS={OFF:'Flag is off in this environment',TARGET_MATCH:'This user is targeted by name',DEFAULT_RULE:'Default rule'};
+let user=USERS[0];try{const s=localStorage.getItem('brewline-user');user=USERS.find(u=>u.key===s)||user}catch{}
+let last={};let lastVersion=null;
+
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const reasonText=r=>r.startsWith('RULE_MATCH:')?`Matched rule “${r.slice(11)}”`:(REASONS[r]||r);
+const flash=key=>{const n=document.querySelector(`[data-flag="${key}"]`);if(!n)return;n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')};
+
+function renderUsers(){
+ $('users').replaceChildren(...USERS.map(u=>{const b=el('button','user');b.type='button';b.setAttribute('aria-pressed',String(u.key===user.key));b.append(el('b','',u.name),el('span','',`${u.city}, ${u.plan} plan`));b.onclick=()=>{user=u;try{localStorage.setItem('brewline-user',u.key)}catch{};last={};renderUsers();tick()};return b}));
+}
+
+function renderShop(f){
+ const v=k=>f[k]?f[k].value:undefined;
+ $('shop').classList.toggle('dark',v('dark-theme')===true);
+ const banner=v('checkout-banner')||{show:false};
+ $('banner').hidden=!banner.show;
+ if(banner.show){$('banner').className='banner '+(banner.tone==='info'?'info':'festive');$('banner').textContent=banner.text||''}
+ const freeShip=f['checkout-banner']&&f['checkout-banner'].variation==='free-shipping';
+ $('ship').textContent=freeShip?'Free':'₹99';$('ship').className=freeShip?'free':'';
+ $('total').textContent=freeShip?'₹1,848':'₹1,947';
+ const tap=$('tap');tap.replaceChildren();
+ if(v('one-tap-pay')===true){const b=el('button','btn tap',`Pay ${freeShip?'₹1,848':'₹1,947'} in one tap`);b.type='button';tap.append(b)}
+ const co=$('checkout');
+ if(v('new-checkout-page')===true){
+  const box=el('div','one');box.append(el('h2','','Checkout'));
+  const fields=el('div','fields');
+  for(const[label,val,wide]of[['Name',user.name==='Guest shopper'?'':user.name],['Phone','98765 43210'],['Address','Flat 4B, Sunrise Apartments',true],['City',user.city],['PIN code',PINS[user.city]||'']]){const d=el('div','f'+(wide?' wide':''));d.append(el('span','',label),document.createTextNode(val||'—'));fields.append(d)}
+  const pay=el('div','f wide');pay.append(el('span','','Payment'),document.createTextNode('UPI or card on the next screen'));fields.append(pay);
+  const btn=el('button','btn main','Place order');btn.type='button';
+  box.append(fields,btn);co.replaceChildren(box);
+ }else{
+  const steps=el('div','steps');[['Cart',1],['Shipping',0],['Payment',0],['Review',0]].forEach(([n,d])=>steps.append(el('span','step'+(d?' done':''),n)));
+  const btn=el('button','btn main','Continue to shipping');btn.type='button';
+  co.replaceChildren(steps,el('div','isub','Cart confirmed. Next: shipping address'),btn);
+ }
+ const mode=v('recommendations')==='personalized'?'personalized':'bestsellers';
+ const recs=$('recs');const title=mode==='personalized'?`Picked for you${user.name==='Guest shopper'?'':', '+user.name}`:'Bestsellers this week';
+ const cards=el('div','cards');
+ for(const[name,price,shape,color]of PRODUCTS[mode]){const c=el('div','card');const t=el('div','thumb');t.innerHTML=`<svg viewBox="0 0 60 60" aria-hidden="true"><use href="#${shape}"${color?` fill="${color}"`:''}/></svg>`;c.append(t,el('div','iname',name),el('div','isub',price));cards.append(c)}
+ recs.replaceChildren(el('h2','',title),cards);
+}
+
+function renderPanel(data){
+ const s=data.sdk||{};const st=$('status');
+ const label={streaming:['Live','Streaming updates from the flag service'],polling:['Reconnecting','Stream dropped; polling the flag service'],offline:['Flag service unreachable',`Still serving the last known flags${s.version?` (config v${s.version})`:''}. Nothing breaks.`],starting:['Connecting…','Fetching flags for the first time']}[s.state]||['Unknown',''];
+ st.className='status '+(s.state||'');
+ const extra=s.version?` · ${s.environment||'?'} config v${s.version}`:'';
+ st.querySelector('div').replaceChildren(el('b','',label[0]+extra),el('small','',label[1]));
+ if(data.dashboard_url)$('dash').href=data.dashboard_url;
+ const keys=Object.keys(data.flags).sort();
+ if(!keys.length){const tr=el('tr');tr.append(el('td','why','No flags yet. The SDK has not received a config.'));$('flags').replaceChildren(tr);return}
+ $('flags').replaceChildren(...keys.map(k=>{
+  const r=data.flags[k];const tr=el('tr');
+  const val=typeof r.value==='boolean'?el('span','pill '+(r.value?'on':'off'),r.value?'On':'Off'):el('span','pill',r.variation);
+  const vtd=el('td','v');vtd.append(val);
+  tr.append(el('td','k',k),vtd,el('td','why',reasonText(r.reason)));return tr}));
+}
+
+async function tick(){
+ const q=new URLSearchParams({user_id:user.key,city:user.city,plan:user.plan});
+ try{
+  const r=await fetch('/api/state?'+q);if(!r.ok)throw new Error('HTTP '+r.status);
+  const data=await r.json();
+  renderShop(data.flags);renderPanel(data);
+  for(const[k,res]of Object.entries(data.flags)){const sig=JSON.stringify(res.value);if(k in last&&last[k]!==sig)flash(k);last[k]=sig}
+  lastVersion=data.sdk.version;
+ }catch(e){
+  const st=$('status');st.className='status down';st.querySelector('div').replaceChildren(el('b','','Storefront backend unreachable'),el('small','','Is the demo app running? Retrying…'));
+ }
+}
+renderUsers();tick();setInterval(tick,1000);
+}
+</script>
+</body>
+</html>

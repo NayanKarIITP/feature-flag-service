@@ -3,7 +3,7 @@ x-api-common: &api-common
   environment: &api-env
     DATABASE_URL: postgresql://flags:flags_dev_password@postgres:5432/flags
     REDIS_URL: redis://redis:6379/0
-    BOOTSTRAP_ADMIN_KEY: ff_adm_dev_bootstrap_key_change_me
+    BOOTSTRAP_ADMIN_KEY: ${BOOTSTRAP_ADMIN_KEY:-ff_adm_dev_bootstrap_key_change_me}
   depends_on:
     postgres:
       condition: service_healthy
@@ -58,7 +58,7 @@ services:
   nginx:
     image: nginx:1.27-alpine
     ports:
-      - "8080:80"
+      - "${NGINX_HOST_PORT:-8080}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
@@ -66,10 +66,24 @@ services:
       - api-2
       - api-3
 
+  # Demo storefront driven by flags. Seeds the "demo-shop" project on start.
+  demo:
+    build: .
+    command: ["uvicorn", "demo.app:app", "--host", "0.0.0.0", "--port", "8090"]
+    environment:
+      FLAG_SERVER_URL: http://nginx
+      FLAG_ADMIN_KEY: ${BOOTSTRAP_ADMIN_KEY:-ff_adm_dev_bootstrap_key_change_me}
+      DASHBOARD_URL: http://localhost:${NGINX_HOST_PORT:-8080}/ui/
+    ports:
+      - "${DEMO_HOST_PORT:-8090}:8090"
+    depends_on:
+      - nginx
+    restart: on-failure
+
   prometheus:
     image: prom/prometheus:v2.55.1
     ports:
-      - "9090:9090"
+      - "${PROMETHEUS_HOST_PORT:-9090}:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
