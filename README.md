@@ -225,10 +225,19 @@ docs/               architecture page, screenshots
 
 ## Deploying
 
-Any host that runs Docker Compose can run the full stack as-is. For a platform like Render, Railway, or
-Fly.io, run the API container (port 8000) with managed Postgres and Redis, and set `DATABASE_URL`,
-`REDIS_URL`, and a strong `BOOTSTRAP_ADMIN_KEY`. If you put your own proxy in front, disable response
-buffering on `/sdk/stream` so SSE events aren't held back.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/NayanKarIITP/feature-flag-service)
+
+[render.yaml](render.yaml) is a Render Blueprint that creates the flag API, the demo store, Postgres and
+Redis (Key Value) on the free plan. The API gets a random `BOOTSTRAP_ADMIN_KEY` (find it under the API
+service's **Environment** tab) and the demo store seeds itself with it. On the free plan:
+
+- services sleep after 15 minutes without traffic, so the first visit takes about a minute;
+- the free Postgres database expires after 30 days. For a long-lived deployment, set `DATABASE_URL` to
+  another Postgres (for example a free Neon database);
+- it runs one API instance. The 3-instance + nginx setup is what `docker compose` runs locally.
+
+Any host that runs Docker Compose can run the full stack as-is. If you put your own proxy in front,
+disable response buffering on `/sdk/stream` so SSE events aren't held back.
 
 ## License
 

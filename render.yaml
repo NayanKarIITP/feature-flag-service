@@ -1,0 +1,66 @@
+# Render Blueprint: deploys the flag API, the demo store, Postgres and Redis (Key Value).
+# Deploy: https://render.com/deploy?repo=https://github.com/NayanKarIITP/feature-flag-service
+#
+# Free-plan notes: web services sleep after 15 minutes without traffic (first request
+# then takes about a minute); the free Postgres database expires after 30 days, so for
+# a long-lived deployment point DATABASE_URL at another Postgres (for example Neon).
+# Locally the stack runs 3 API instances behind nginx; here a single instance is used.
+
+services:
+  - type: web
+    name: feature-flags-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: INSTANCE_ID
+        value: render-api
+      - key: DATABASE_URL
+        fromDatabase:
+          name: feature-flags-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: feature-flags-cache
+          property: connectionString
+      - key: BOOTSTRAP_ADMIN_KEY
+        generateValue: true
+
+  - type: web
+    name: feature-flags-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerCommand: uvicorn demo.app:app --host 0.0.0.0 --port 8090
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "8090"
+      - key: FLAG_SERVER_HOST
+        fromService:
+          type: web
+          name: feature-flags-api
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: FLAG_ADMIN_KEY
+        fromService:
+          type: web
+          name: feature-flags-api
+          envVarKey: BOOTSTRAP_ADMIN_KEY
+
+  - type: keyvalue
+    name: feature-flags-cache
+    plan: free
+    region: singapore
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+databases:
+  - name: feature-flags-db
+    plan: free
+    region: singapore
+    databaseName: flags
+    user: flags
